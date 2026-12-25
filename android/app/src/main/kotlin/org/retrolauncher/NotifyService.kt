@@ -4,14 +4,15 @@ import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.ComponentName
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.content.ComponentName
 import android.content.Context
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -47,6 +48,9 @@ class Alert(
  * is sent anywhere.
  */
 class NotifyService : NotificationListenerService() {
+    private val settle = Logic.Settle(700, 3000)
+    private val later = Handler(Looper.getMainLooper())
+
     override fun onListenerConnected() {
         live = this
         recount()
@@ -61,6 +65,7 @@ class NotifyService : NotificationListenerService() {
 
     override fun onDestroy() {
         live = null
+        later.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
 
@@ -100,6 +105,9 @@ class NotifyService : NotificationListenerService() {
         hidden.retainAll(keys)
         sigs.keys.retainAll(keys)
         bubbleKeys = list.orEmpty().filter { it.notification.flags and Notification.FLAG_BUBBLE != 0 }.map { it.key }.toSet()
+        val (ready, wait) = settle.check(keys, SystemClock.elapsedRealtime())
+        later.removeCallbacksAndMessages(null)
+        if (wait >= 0) later.postDelayed({ if (live === this) recount() }, wait + 10)
         val icons = ArrayList<BarIcon>()
         val rank = Ranking()
         val ranks = try { currentRanking } catch (e: RuntimeException) { null }
@@ -108,6 +116,7 @@ class NotifyService : NotificationListenerService() {
             val x = note.extras
             val summary = note.flags and Notification.FLAG_GROUP_SUMMARY != 0
             if (n.key !in sigs) sigs[n.key] = sig(n)
+            if (n.key !in ready) continue
             // A chat that is open as a bubble keeps its notification after it was read; Android marks it as not to be shown.
             val read = n.key in hidden || (Build.VERSION.SDK_INT >= 29 && note.bubbleMetadata?.isNotificationSuppressed == true)
             val media = note.category == Notification.CATEGORY_TRANSPORT || x.containsKey(Notification.EXTRA_MEDIA_SESSION)

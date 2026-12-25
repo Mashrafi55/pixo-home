@@ -348,4 +348,17 @@ class LogicTest {
         assertEquals(0 to 0, Logic.fold(50, tops, ends, 90)) // never pushes the first block away
         assertEquals(-1 to 0, Logic.fold(300, listOf(0, 300), listOf(300, 300), 90)) // an empty block does not count
     }
+
+    @Test fun notificationsThatOnlyFlashAreNotShown() {
+        val s = Logic.Settle(700, 3000)
+        assertEquals(setOf("old") to -1L, s.check(setOf("old"), 10_000)) // there from the start
+        assertEquals(setOf("old") to 700L, s.check(setOf("old", "blip"), 20_000))
+        assertEquals(setOf("old") to -1L, s.check(setOf("old"), 20_016))
+        assertEquals(setOf("old") to 700L, s.check(setOf("old", "blip"), 21_000)) // flashing twice does not help
+        assertEquals(setOf("old") to 200L, s.check(setOf("old", "blip"), 21_500))
+        assertEquals(setOf("old", "blip") to -1L, s.check(setOf("old", "blip"), 21_700)) // it stays, so it shows
+        assertEquals(emptySet<String>() to -1L, s.check(emptySet(), 22_000))
+        assertEquals(setOf("old") to -1L, s.check(setOf("old"), 22_100)) // replaced by its app: back at once
+        assertEquals(emptySet<String>() to 700L, s.check(setOf("blip"), 40_000)) // long gone counts as new
+    }
 }

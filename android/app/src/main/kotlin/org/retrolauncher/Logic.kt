@@ -3,6 +3,29 @@ package org.retrolauncher
 /** Plain logic with no Android classes, so it can be unit tested on a computer. */
 object Logic {
     /**
+     * Android and some apps post a notification and take it away again within a moment. Showing those would
+     * push home down and up again, so a new one counts only after [wait] ms. One that was shown, went away
+     * and is back within [keep] ms, as when an app replaces it, counts at once.
+     */
+    class Settle(private val wait: Long, private val keep: Long) {
+        private val since = HashMap<String, Long>()
+        private val left = HashMap<String, Long>()
+        private var started = false
+
+        /** The [keys] to show at [now], and in how many ms to look again, or -1. */
+        fun check(keys: Set<String>, now: Long): Pair<Set<String>, Long> {
+            for ((k, t) in since) if (k !in keys && now - t >= wait) left[k] = now
+            since.keys.retainAll(keys)
+            left.values.removeAll { now - it > keep }
+            // Those that were there before the launcher looked for the first time are not new.
+            for (k in keys) if (k !in since) since[k] = if (!started || left.remove(k) != null) now - wait else now
+            started = true
+            val young = since.filter { now - it.value < wait }
+            return keys - young.keys to (young.values.minOrNull()?.let { it + wait - now } ?: -1L)
+        }
+    }
+
+    /**
      * What is below the fold of home. The blocks run from [tops] to [ends] and [room] of them is visible.
      * Gives the first block that does not fit, or -1, and how far to push it down so that it is not cut:
      * only when no more than [small] of it would show, because pushing a big piece away leaves a hole.

@@ -102,6 +102,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     private val playIcon = IconView(act, ui, 24f)
     private val controls = LinearLayout(act)
     private val alerts = LinearLayout(act).apply { orientation = VERTICAL }
+    private val alertRows = ArrayList<View>()
 
     private var loadedAt = 0L
     private var shownDay = -1
@@ -302,23 +303,15 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         edge.visibility = if (atTop && !cut) INVISIBLE else VISIBLE
     }
 
-    /** Measures home once as it is, and again if the blocks do not fit, so that none is cut in half above the search. */
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        for ((v, h, top) in moved) (v.layoutParams as LayoutParams).let {
-            it.height = h
-            it.topMargin = top
-        }
-        val was = moved.isNotEmpty()
-        moved.clear()
-        moreBox.layoutParams.height = 0
-        if (was || next != null) again()
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    /** What scan found: the blocks (each row of apps by itself), and where they begin and end. */
+    private val from = ArrayList<Pair<String, Int>>()
+    private val tops = ArrayList<Int>()
+    private val ends = ArrayList<Int>()
 
-        next = null
-        cut = false
-        val from = ArrayList<Pair<String, Int>>()
-        val tops = ArrayList<Int>()
-        val ends = ArrayList<Int>()
+    private fun scan() {
+        from.clear()
+        tops.clear()
+        ends.clear()
         var y = column.paddingTop
         var part = 0
         for (i in 0 until column.childCount) {
@@ -350,14 +343,63 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             // Empty room at the end of a block is nothing to scroll to.
             if (v !is Space && v.measuredHeight > 0 && ends.isNotEmpty()) ends[ends.size - 1] = y
         }
+    }
+
+    /**
+     * The first row of apps stays on the first page: when notifications above it take its place, the oldest of them
+     * are left out here, down to one. Their number stays in the heading. True if any was left out.
+     */
+    private fun fewerAlerts(room: Int): Boolean {
+        val i = from.indexOfFirst { it.first == "apps" }
+        if (i < 0 || alertRows.size < 2 || blocks.indexOf("alerts") > blocks.indexOf("apps")) return false
+        var over = ends[i] - room
+        if (over <= 0) return false
+        for (v in alertRows.drop(1).reversed()) {
+            val p = v.layoutParams as LayoutParams
+            moved += Triple(v, p.height, p.topMargin)
+            over -= v.measuredHeight + p.topMargin
+            p.height = 0
+            p.topMargin = 0
+            v.forceLayout()
+            if (over <= 0) break
+        }
+        alerts.forceLayout()
+        return true
+    }
+
+    /** Measures home once as it is, and again if the blocks do not fit, so that none is cut in half above the search. */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        for ((v, h, top) in moved) (v.layoutParams as LayoutParams).let {
+            it.height = h
+            it.topMargin = top
+        }
+        val was = moved.isNotEmpty()
+        for ((v, _, _) in moved) if (v.parent === alerts) {
+            v.forceLayout()
+            alerts.forceLayout()
+        }
+        moved.clear()
+        moreBox.layoutParams.height = 0
+        if (was || next != null) again()
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+
+        next = null
+        cut = false
+        scan()
+        val more = ui.px(MORE)
+        if (Logic.fold(scroll.measuredHeight, tops, ends, 0).first >= 0 && fewerAlerts(scroll.measuredHeight - more)) {
+            again()
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            scan()
+        }
         val room = scroll.measuredHeight
         if (Logic.fold(room, tops, ends, 0).first < 0) return
-        val more = ui.px(MORE)
         val (at, push) = Logic.fold(room - more, tops, ends, (room * .2f).toInt())
         next = from[at].first
         nextTop = tops[at] + push
         cut = push == 0 && tops[at] < room - more
         moreBox.layoutParams.height = more
+        showMore() // with this layout and not one picture later
         if (push > 0) {
             // The free room goes around the apps when they come first, otherwise above the block.
             val spaces = (0 until from[at].second).map { column.getChildAt(it) }.filter { it is Space }
@@ -481,6 +523,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         val allowed = NotifyService.allowed(act)
         val list = NotifyService.alerts.filter { !it.seen } // ones already looked at stay out of the way
         alerts.removeAllViews()
+        alertRows.clear()
         // Like the music block, it takes no room when there is nothing new.
         alerts.visibility = if (allowed && list.isEmpty()) GONE else VISIBLE
         if (allowed && list.isEmpty()) return
@@ -500,7 +543,9 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         alerts.addView(head, LayoutParams(MATCH, WRAP))
         for (a in list.take(3)) {
             val r = alertRow(act, ui, a, appName(a.pkg), false)
-            alerts.addView(if (a.clearable) SwipeRow(act, r) { NotifyService.dismiss(a.key) } else r, LayoutParams(MATCH, WRAP))
+            val whole = if (a.clearable) SwipeRow(act, r) { NotifyService.dismiss(a.key) } else r
+            alertRows += whole
+            alerts.addView(whole, LayoutParams(MATCH, WRAP))
         }
         alerts.addView(rule(act, ui.pal.line), lp(MATCH, ui.px(1f), top = 4f))
     }
