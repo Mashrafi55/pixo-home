@@ -15,7 +15,7 @@ import android.widget.ScrollView
  * move at the same time share their redraws, so a new one costs least during another one's turn.
  */
 enum class Moves(val key: String, val title: Int, val about: Int, val sample: String, val first: Int = 0, val every: Int = 22) {
-    WEATHER("weather", R.string.move_weather, R.string.move_weather_what, "showers", 0, 22),
+    WEATHER("weather", R.string.move_weather, R.string.move_weather_what, "showers", 0, 11),
     CUP("cup", R.string.move_cup, R.string.move_cup_what, "cup", 34, 44),
     CAT("cat", R.string.move_cat, R.string.move_cat_what, "catawake", 10, 44),
     MUSIC("music", R.string.move_music, R.string.move_music_what, "bars"),
