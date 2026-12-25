@@ -131,6 +131,16 @@ object Logic {
         else -> "cloud"
     }
 
+    /** Weather apps that phone makers put on their phones. */
+    private val WEATHER_APPS = listOf(
+        "com.google.android.apps.weather", "com.miui.weather2", "com.sec.android.daemonapp",
+        "com.coloros.weather2", "net.oneplus.weather", "com.vivo.weather", "com.huawei.android.totemweather",
+    )
+
+    /** The weather apps among [installed], the phone's own first, then any other with "weather" in its package name. */
+    fun weatherApps(installed: List<String>): List<String> =
+        WEATHER_APPS.filter { it in installed } + installed.filter { "weather" in it && it !in WEATHER_APPS }.distinct()
+
     const val COLD = 5
     const val MAX_TASKS = 50
     const val TASK_LENGTH = 120

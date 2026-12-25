@@ -669,12 +669,13 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     /**
      * Makes today's and tomorrow's weather fit beside each other. What gives way, in this order: the size of the
-     * letters, a little; the name of the place; and only then the word for tomorrow's weather, which leaves [short].
+     * letters, a little; the end of [notes], each shorter than the one before; and only then the word for
+     * tomorrow's weather, which leaves [short].
      */
-    private fun fitWeather(short: String, feels: String) {
+    private fun fitWeather(short: String, notes: List<String>) {
         val box = weatherBox ?: return
         if (box.width == 0) {
-            box.post { if (box.width > 0) fitWeather(short, feels) }
+            box.post { if (box.width > 0) fitWeather(short, notes) }
             return
         }
         // Letters snap to whole pixels and do not shrink evenly, so every size is measured.
@@ -703,9 +704,10 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         val room = inside - ui.px(12f)
         shrink(skyText, skySize, .6f) { wide(skyText) + ui.px(10f) + wide(tomorrowLabel) <= room }
         val fits = { wide(skySub) + ui.px(10f) + nextIcon.measuredWidth + ui.px(8f) + wide(nextText) <= room }
-        if (shrink(nextText, nextSize, .82f, fits)) return
-        skySub.text = feels
-        if (shrink(nextText, nextSize, .75f, fits)) return
+        for (note in notes) {
+            skySub.text = note
+            if (shrink(nextText, nextSize, if (note == notes.last()) .75f else .82f, fits)) return
+        }
         nextText.text = short
         size(nextText, nextSize)
     }
@@ -733,8 +735,22 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             wx.addView(both, lp(0, WRAP, 1f, left = 12f))
         }
         ui.pressable(wx)
-        wx.setOnClickListener { act.open(PlaceScreen(act)) }
+        wx.setOnClickListener { openWeather() }
+        // The place is also in Setup.
+        wx.setOnLongClickListener {
+            act.open(PlaceScreen(act))
+            true
+        }
         return wx
+    }
+
+    /** The phone's own weather app. Without one, or before a place is chosen, the page for the place. */
+    private fun openWeather() {
+        if (Weather.hasPlace(act.prefs)) {
+            val own = Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.APP_WEATHER")
+            if (act.startFirst(Logic.weatherApps(act.repo.apps.mapNotNull { it.app }).map { app(it) } + own)) return
+        }
+        act.open(PlaceScreen(act))
     }
 
     // ---- showing
@@ -765,6 +781,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             move(Moves.WEATHER, skyIcon, if (waiting) "cloud" else "sun")
             skyText.text = if (waiting) place else act.getString(R.string.set_place)
             skySub.text = act.getString(if (waiting) R.string.waiting_weather else R.string.tap_to_choose)
+            skySub.contentDescription = null
             nextBox.visibility = GONE
             tomorrowLabel.visibility = GONE
             if (compactWeather) nextText.text = ""
@@ -774,10 +791,9 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         move(Moves.WEATHER, skyIcon, icon)
         skyIcon.contentDescription = skyName(w.code, w.day)
         skyText.text = act.getString(R.string.temp_sky, w.temp, skyName(w.code, w.day))
-        skySub.text = act.getString(R.string.feels, place, w.feels)
         if (compactWeather) {
             nextText.text = act.getString(R.string.tomorrow_sky, w.tomorrowTemp, skyName(w.tomorrowCode, true))
-            fitWeather(act.getString(R.string.tomorrow_temp, w.tomorrowTemp), "")
+            fitWeather(act.getString(R.string.tomorrow_temp, w.tomorrowTemp), emptyList())
             return
         }
         val nextIconName = Logic.skyIcon(Logic.sky(w.tomorrowCode), true, w.tomorrowTemp)
@@ -786,7 +802,18 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         nextIcon.contentDescription = skyName(w.tomorrowCode, true)
         nextBox.visibility = VISIBLE
         tomorrowLabel.visibility = VISIBLE
-        fitWeather(act.getString(R.string.temp_only, w.tomorrowTemp), act.getString(R.string.feels_only, w.feels))
+        val notes = if (w.high == null || w.low == null) {
+            listOf(act.getString(R.string.feels, place, w.feels), act.getString(R.string.feels_only, w.feels))
+        } else {
+            listOf(
+                act.getString(R.string.place_range_feels, place, w.high, w.low, w.feels),
+                act.getString(R.string.range_feels, w.high, w.low, w.feels),
+                act.getString(R.string.range, w.high, w.low),
+            )
+        }
+        skySub.text = notes[0]
+        skySub.contentDescription = if (w.high == null || w.low == null) null else act.getString(R.string.range_spoken, place, w.high, w.low, w.feels)
+        fitWeather(act.getString(R.string.temp_only, w.tomorrowTemp), notes)
     }
 
     /** "Today", "Tomorrow" or "Sat 26", with the time for events that have one. */

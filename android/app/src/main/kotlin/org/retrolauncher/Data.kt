@@ -58,6 +58,9 @@ class WeatherData(
     val tomorrowTemp: Int,
     val tomorrowCode: Int,
     val at: Long,
+    /** Today's highest and lowest temperature; null in a copy saved by an older version. */
+    val high: Int? = null,
+    val low: Int? = null,
 )
 
 class Place(val name: String, val detail: String, val lat: Double, val lon: Double)
@@ -74,9 +77,9 @@ object Weather {
 
     fun cached(prefs: Prefs): WeatherData? {
         val p = prefs.text("weather")?.split('|') ?: return null
-        if (p.size != 7) return null
+        if (p.size != 7 && p.size != 9) return null
         return try {
-            WeatherData(p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3] == "1", p[4].toInt(), p[5].toInt(), p[6].toLong())
+            WeatherData(p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3] == "1", p[4].toInt(), p[5].toInt(), p[6].toLong(), p.getOrNull(7)?.toInt(), p.getOrNull(8)?.toInt())
         } catch (e: NumberFormatException) {
             null
         }
@@ -123,8 +126,9 @@ object Weather {
         val lat = prefs.text("placeLat") ?: return
         val lon = prefs.text("placeLon") ?: return
         val now = System.currentTimeMillis()
-        val age = now - (cached(prefs)?.at ?: 0)
-        if (busy || age < FRESH_MS || now - prefs.number("weatherTried") < RETRY_MS) return
+        // After midnight "today" and "tomorrow" have moved on, so yesterday's copy is old however new it is.
+        val fresh = cached(prefs)?.let { it.high != null && now - it.at < FRESH_MS && Blocks.startOfDay(it.at) == Blocks.startOfDay(now) } ?: false
+        if (busy || fresh || now - prefs.number("weatherTried") < RETRY_MS) return
         busy = true
         prefs.put("weatherTried", now)
         Thread({
@@ -133,7 +137,7 @@ object Weather {
                     get(
                         "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
                             "&current=temperature_2m,apparent_temperature,weather_code,is_day" +
-                            "&daily=weather_code,temperature_2m_max&timezone=auto&forecast_days=2",
+                            "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=2",
                     ),
                 )
                 val c = j.getJSONObject("current")
@@ -146,6 +150,8 @@ object Weather {
                     Math.round(d.getJSONArray("temperature_2m_max").getDouble(1)).toInt(),
                     d.getJSONArray("weather_code").getInt(1),
                     System.currentTimeMillis(),
+                    Math.round(d.getJSONArray("temperature_2m_max").getDouble(0)).toInt(),
+                    Math.round(d.getJSONArray("temperature_2m_min").getDouble(0)).toInt(),
                 )
             } catch (e: Exception) {
                 null
@@ -153,7 +159,7 @@ object Weather {
             main.post {
                 busy = false
                 if (data != null) {
-                    prefs.put("weather", listOf(data.temp, data.feels, data.code, if (data.day) 1 else 0, data.tomorrowTemp, data.tomorrowCode, data.at).joinToString("|"))
+                    prefs.put("weather", listOf(data.temp, data.feels, data.code, if (data.day) 1 else 0, data.tomorrowTemp, data.tomorrowCode, data.at, data.high, data.low).joinToString("|"))
                     done()
                 }
             }

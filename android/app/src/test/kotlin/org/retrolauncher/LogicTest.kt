@@ -379,6 +379,11 @@ class LogicTest {
         for (m in Moves.entries) assertEquals(m.key, true, Icons.reel(m.sample).size > 1)
     }
 
+    @Test fun phonesOwnWeatherAppComesFirst() {
+        assertEquals(listOf("com.miui.weather2", "org.some.weather"), Logic.weatherApps(listOf("org.some.weather", "com.chat", "com.miui.weather2")))
+        assertEquals(emptyList<String>(), Logic.weatherApps(listOf("com.chat")))
+    }
+
     @Test fun picturesTakeTurns() {
         assertEquals(10, Logic.untilTurn(0, 10, 44))
         assertEquals(1, Logic.untilTurn(9, 10, 44))
