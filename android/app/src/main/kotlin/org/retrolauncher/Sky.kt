@@ -58,12 +58,12 @@ object Sky {
     }
 
     /**
-     * Clouds that cross the whole picture: as one leaves on the right, the next comes in on the left, [every] dots behind it.
+     * Clouds that cross the whole picture: as one leaves on one side, the next comes in on the other, [every] dots behind it.
      * They fade in the two outer columns, so they are not chopped off at the edge.
      */
     private fun Grid.drift(x: Int, y: Int, every: Int, ink: Char = '#') {
         val sky = Grid()
-        val first = x % every
+        val first = Math.floorMod(x, every)
         for (at in listOf(first - every, first)) sky.cloud(at, y, ink)
         for (at in listOf(first - every, first)) CLOUD.forEachIndexed { j, r ->
             for (b in -1..1) for (i in r.indices) if (r[i] == '#') for (a in -1..1) dot(at + i + a, y + j + b, '.')
@@ -138,8 +138,8 @@ object Sky {
                 g.drift(1 + f, 11, APART)
             }
             "cloud" -> {
-                // The far clouds go half as fast as the near ones.
-                g.drift(4 + f / 2, 3, CLOSE, '+')
+                // The far clouds go the other way, half as fast as the near ones.
+                g.drift(4 - f / 2, 3, CLOSE, '+')
                 g.drift(f, 10, CLOSE)
             }
             "fog" -> {
