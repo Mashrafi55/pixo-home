@@ -10,8 +10,8 @@ android {
         applicationId = "org.retrolauncher"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.2.2"
+        versionCode = 5
+        versionName = "0.2.3"
     }
 
     // Two editions of the same app with the same id and key, so one installs over the other and keeps the set-up.

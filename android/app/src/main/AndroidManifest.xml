@@ -44,9 +44,11 @@
         android:usesCleartextTraffic="false">
 
         <!-- Stays upright on phones even with auto-rotate on; the layout is made for a tall screen. -->
+        <!-- assetsPaths: a new wallpaper gives Android new colours. Pixo does not use them, so home must not restart for them. -->
         <activity
             android:name=".HomeActivity"
             android:clearTaskOnLaunch="true"
+            android:configChanges="assetsPaths"
             android:excludeFromRecents="true"
             android:exported="true"
             android:launchMode="singleTask"
