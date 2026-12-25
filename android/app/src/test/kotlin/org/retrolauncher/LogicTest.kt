@@ -368,4 +368,14 @@ class LogicTest {
         assertEquals("catsleep", Cat.mood(-5, 8000))
         for (name in Cat.NAMES) for (f in Icons.reel(name)) assertEquals(name, setOf(24), f.map { it.length }.toSet() + f.size)
     }
+
+    @Test fun animationsAreSwitchedOneByOne() {
+        assertEquals(emptySet<Moves>(), Moves.off(null, true))
+        assertEquals(setOf(Moves.WEATHER, Moves.CUP, Moves.CAT), Moves.off(null, false)) // the old single switch was off
+        assertEquals(setOf(Moves.CAT), Moves.off("cat", false))
+        assertEquals(emptySet<Moves>(), Moves.off("", false))
+        assertEquals(setOf(Moves.MUSIC), Moves.off("gone,music,,", true))
+        assertEquals(Moves.entries.size, Moves.entries.map { it.key }.toSet().size)
+        for (m in Moves.entries) assertEquals(m.key, true, Icons.reel(m.sample).size > 1)
+    }
 }

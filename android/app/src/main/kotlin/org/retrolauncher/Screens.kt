@@ -28,6 +28,12 @@ private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
 /** A full screen of the launcher. */
 abstract class Screen(protected val act: HomeActivity) : LinearLayout(act) {
+    /** A switch that leaves the tap to its row. */
+    protected fun plainSwitch() = SwitchView(act, ui).apply {
+        isClickable = false
+        isFocusable = false
+    }
+
     protected val ui: Ui = act.ui
 
     init {
@@ -391,6 +397,8 @@ class SetupScreen(act: HomeActivity) : Screen(act) {
         col.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
         setting(s(R.string.focus), s(if (act.prefs.focusOn) R.string.on else R.string.off)) { act.open(FocusScreen(act)) { SetupScreen(act) } }
         setting(s(R.string.clock_design), s(ClockView.nameOf(act.prefs.clockDesign))) { act.open(ClockScreen(act)) { SetupScreen(act) } }
+        val off = act.prefs.movesOff.size
+        setting(s(R.string.animations), if (off == 0) s(R.string.on) else if (off == Moves.entries.size) s(R.string.off) else s(R.string.moves_some).format(Moves.entries.size - off, Moves.entries.size)) { act.open(MovesScreen(act)) { SetupScreen(act) } }
         setting(s(R.string.icon_style), s(styleName(act.repo.allStyle))) { act.open(IconsScreen(act)) { SetupScreen(act) } }
         lateinit var suggest: TextView
         suggest = setting(s(R.string.suggest), s(if (act.prefs.suggest) R.string.on else R.string.off)) {
@@ -448,18 +456,6 @@ class PlaceScreen(act: HomeActivity) : Screen(act) {
             }
         }
         addView(mine, lp(MATCH, WRAP, top = 8f))
-        addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
-        val moves = row(52f)
-        val state = ui.label(act, 20f, act.getString(if (act.prefs.weatherMoves) R.string.on else R.string.off), ui.pal.mid)
-        moves.addView(ui.label(act, 28f, act.getString(R.string.weather_moves), bold = true), lp(0, WRAP, 1f))
-        moves.addView(state)
-        ui.pressable(moves)
-        moves.setOnClickListener {
-            act.prefs.weatherMoves = !act.prefs.weatherMoves
-            state.setText(if (act.prefs.weatherMoves) R.string.on else R.string.off)
-            act.homeChanged()
-        }
-        addView(moves, LayoutParams(MATCH, WRAP))
         addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
         addView(field(edit), lp(MATCH, WRAP, top = 6f))
         addView(results, lp(MATCH, WRAP, top = 16f))

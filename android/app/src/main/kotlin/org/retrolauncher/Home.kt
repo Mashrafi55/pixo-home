@@ -48,7 +48,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     private val column = LinearLayout(act).apply { orientation = VERTICAL }
     private val date = ui.label(act, 22f).apply { gravity = Gravity.CENTER_HORIZONTAL }
-    private val clock = ClockView(act, ui, if (layout == "calendar") 60f else 84f, act.prefs.clockDesign)
+    private val clock = ClockView(act, ui, if (layout == "calendar") 60f else 84f, act.prefs.clockDesign, act.prefs.moves(Moves.CLOCK))
     private val favourites = LinearLayout(act).apply { orientation = VERTICAL }
     private val spokenFormat get() = SimpleDateFormat(if (act.prefs.clock24) "H:mm" else "h:mm a", Locale.getDefault())
 
@@ -72,7 +72,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     private val holiday = Tile(R.string.holiday)
     /** Beside "All clear", when no event is coming. */
     private val cup = IconView(act, ui, 26f).apply {
-        sky(this, "cup")
+        move(Moves.CUP, this, "cup")
         visibility = GONE
     }
     private val screen = Tile(R.string.screen_time)
@@ -99,7 +99,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     private val music = Music(act) { showMusic() }
     private var musicRow: SwipeRow? = null
     private val musicBox = LinearLayout(act).apply { orientation = VERTICAL }
-    private val eq = EqView(act, ui)
+    private val eq = EqView(act, ui, act.prefs.moves(Moves.MUSIC))
     private val songTitle = ui.label(act, 26f, bold = true)
     private val songArtist = ui.label(act, 20f, color = ui.pal.mid)
     private val playIcon = IconView(act, ui, 24f)
@@ -742,7 +742,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         val place = act.prefs.text("placeName")
         if (!Weather.hasPlace(act.prefs) || place == null || w == null) {
             val waiting = place != null
-            sky(skyIcon, if (waiting) "cloud" else "sun")
+            move(Moves.WEATHER, skyIcon, if (waiting) "cloud" else "sun")
             skyText.text = if (waiting) place else act.getString(R.string.set_place)
             skySub.text = act.getString(if (waiting) R.string.waiting_weather else R.string.tap_to_choose)
             nextBox.visibility = GONE
@@ -750,7 +750,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             return
         }
         val icon = Logic.skyIcon(Logic.sky(w.code), w.day, w.temp)
-        sky(skyIcon, icon)
+        move(Moves.WEATHER, skyIcon, icon)
         skyIcon.contentDescription = skyName(w.code, w.day)
         skyText.text = act.getString(R.string.temp_sky, w.temp, skyName(w.code, w.day))
         skySub.text = act.getString(R.string.feels, place, w.feels)
@@ -760,7 +760,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             return
         }
         val nextIconName = Logic.skyIcon(Logic.sky(w.tomorrowCode), true, w.tomorrowTemp)
-        sky(nextIcon, nextIconName)
+        move(Moves.WEATHER, nextIcon, nextIconName)
         nextText.text = act.getString(R.string.temp_sky, w.tomorrowTemp, skyName(w.tomorrowCode, true))
         nextIcon.contentDescription = skyName(w.tomorrowCode, true)
         nextBox.visibility = VISIBLE
@@ -931,7 +931,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
                 val does = Cat.mood(n, STEP_GOAL)
                 if (does != catDoes) {
                     catDoes = does
-                    sky(cat, does)
+                    move(Moves.CAT, cat, does)
                 }
             }
         }
@@ -1162,7 +1162,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     }
 
     /** A weather icon, moving or still as chosen on the weather page. */
-    private fun sky(icon: IconView, name: String) = if (act.prefs.weatherMoves) icon.play(name) else icon.still(name)
+    private fun move(what: Moves, icon: IconView, name: String) = if (act.prefs.moves(what)) icon.play(name) else icon.still(name)
 
     // Swipe up anywhere on the home screen to open all apps.
     private fun swipe(ev: MotionEvent): Boolean {

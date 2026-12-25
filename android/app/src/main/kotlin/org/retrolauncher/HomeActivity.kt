@@ -376,7 +376,7 @@ class HomeActivity : Activity() {
         pad(next)
         root.addView(next, if (covering) menu?.let { root.indexOfChild(it) } ?: -1 else root.indexOfChild(strip), ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         // Home is hidden while a full screen covers it: its animations stop and it is not drawn underneath.
-        if (home.visibility == View.VISIBLE && smooth && motionAllowed(this)) {
+        if (home.visibility == View.VISIBLE && smooth && prefs.moves(Moves.SCREENS) && motionAllowed(this)) {
             // Only a slide: fading would need a second copy of the whole screen in memory.
             next.translationY = ui.px(60f).toFloat()
             // Building the list is the heavy part; the slide starts one frame after it, so it never stutters.

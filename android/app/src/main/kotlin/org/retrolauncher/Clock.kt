@@ -25,7 +25,7 @@ import kotlin.math.sin
  * by code and only once a minute.
  */
 @SuppressLint("ViewConstructor")
-class ClockView(ctx: Context, private val ui: Ui, size: Float = 84f, private val design: String = DESIGNS[0]) : View(ctx) {
+class ClockView(ctx: Context, private val ui: Ui, size: Float = 84f, private val design: String = DESIGNS[0], private val moves: Boolean = true) : View(ctx) {
     private val k = size / 84f * ui.s
     private val ghost = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = ui.digits
@@ -74,7 +74,7 @@ class ClockView(ctx: Context, private val ui: Ui, size: Float = 84f, private val
         contentDescription = spoken
         if (d == digits && sfx == suffix) return
         // Android switches animators off in battery saver and when the person turned animations off.
-        if (design == "flip" && digits.isNotEmpty() && isShown && ValueAnimator.areAnimatorsEnabled()) turn(digits)
+        if (design == "flip" && moves && digits.isNotEmpty() && isShown && ValueAnimator.areAnimatorsEnabled()) turn(digits)
         digits = d
         suffix = sfx
         hour = hour24
@@ -88,7 +88,7 @@ class ClockView(ctx: Context, private val ui: Ui, size: Float = 84f, private val
             it.add(Calendar.MINUTE, -ago)
             set(it.get(Calendar.HOUR_OF_DAY), it.get(Calendar.MINUTE), use24, "")
         }
-        if (design == "flip" && ValueAnimator.areAnimatorsEnabled()) {
+        if (design == "flip" && moves && ValueAnimator.areAnimatorsEnabled()) {
             show(1)
             postDelayed({ show(0) }, 350)
         } else show(0)
@@ -137,7 +137,7 @@ class ClockView(ctx: Context, private val ui: Ui, size: Float = 84f, private val
     private fun second() {
         removeCallbacks(tick)
         invalidate()
-        if (visible && Beat.allowed) postDelayed(tick, 1000 - System.currentTimeMillis() % 1000)
+        if (visible && moves && Beat.allowed) postDelayed(tick, 1000 - System.currentTimeMillis() % 1000)
     }
 
     /** The ring and the numbers, which never change: one dot per pixel of the clock, so only a few kilobytes. */
@@ -305,7 +305,7 @@ class ClockView(ctx: Context, private val ui: Ui, size: Float = 84f, private val
                 r += .5
             }
         }
-        if (Beat.allowed) hand(System.currentTimeMillis() / 1000 % 60 * 6.0, -5.0, 20.0, 1, mid)
+        if (moves && Beat.allowed) hand(System.currentTimeMillis() / 1000 % 60 * 6.0, -5.0, 20.0, 1, mid)
         val (h, m) = Logic.clockHands(hour, minute)
         hand(h, 0.0, 11.0, 3, ink)
         hand(m, 0.0, 18.0, 1, ink)
@@ -378,7 +378,7 @@ class ClockScreen(act: HomeActivity) : Screen(act) {
     }
 
     private fun rebuild(): Unit = styleGrid(act, ui, grid, act.prefs.clockDesign, { design ->
-        ClockView(act, ui, if (design == "hands") 48f else 34f, design).apply { now(act.prefs.clock24) }
+        ClockView(act, ui, if (design == "hands") 48f else 34f, design, act.prefs.moves(Moves.CLOCK)).apply { now(act.prefs.clock24) }
     }, ClockView.DESIGNS.map { it to ClockView.nameOf(it) }) { design ->
         act.prefs.clockDesign = design
         act.homeChanged()

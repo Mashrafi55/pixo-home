@@ -67,12 +67,6 @@ class FocusScreen(act: HomeActivity) : Screen(act) {
     private fun sorted(): List<AppEntry> =
         act.repo.apps.filter { it.component.packageName !in act.repo.essential }.sortedBy { if (it.key in leading) 0 else 1 }
 
-    /** A switch that leaves the tap to its row. */
-    private fun plainSwitch() = SwitchView(act, ui).apply {
-        isClickable = false
-        isFocusable = false
-    }
-
     private fun option(name: Int, start: Boolean, big: Boolean, change: (Boolean) -> Unit) {
         val r = row(if (big) 58f else 50f)
         r.addView(ui.label(act, if (big) 32f else 28f, act.getString(name), bold = big), lp(0, WRAP, 1f))

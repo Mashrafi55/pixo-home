@@ -84,10 +84,12 @@ class Prefs(ctx: Context) {
         get() = sp.getString("topBar", "auto") ?: "auto"
         set(v) = sp.edit().putString("topBar", v).apply()
 
-    /** The moving weather icons on home. */
-    var weatherMoves: Boolean
-        get() = sp.getBoolean("weatherMoves", true)
-        set(v) = sp.edit().putBoolean("weatherMoves", v).apply()
+    /** The animations that are switched off. The off ones are saved, so an animation added later starts switched on. */
+    var movesOff: Set<Moves>
+        get() = Moves.off(sp.getString("movesOff", null), sp.getBoolean("weatherMoves", true))
+        set(v) = sp.edit().putString("movesOff", v.joinToString(",") { it.key }).apply()
+
+    fun moves(m: Moves): Boolean = m !in movesOff
 
     /** Icons in the All apps list. Off by default: the list is plain text, and only home has icons. */
     var listIcons: Boolean
