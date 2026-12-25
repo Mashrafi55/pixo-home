@@ -17,8 +17,8 @@ object Cat {
         "catsleep" to "aabbbcccddeeeefbbbbbdddddeffff",
         "catnap" to "aaabbcdddddddddddddddcef",
         "catawake" to "aabbccbbadbbccbbeeffggff",
-        "catwalk" to "bcdabcdabcdabcdabcdabcda",
-        "cathappy" to "fabbcdeefabbcdeefabbcdee",
+        "catwalk" to "bcdabcdabcda",
+        "cathappy" to "fabbcdeefabbcdee",
     )
 
     private val made = HashMap<String, List<Array<String>>>()

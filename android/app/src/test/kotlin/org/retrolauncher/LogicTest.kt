@@ -378,4 +378,13 @@ class LogicTest {
         assertEquals(Moves.entries.size, Moves.entries.map { it.key }.toSet().size)
         for (m in Moves.entries) assertEquals(m.key, true, Icons.reel(m.sample).size > 1)
     }
+
+    @Test fun picturesTakeTurns() {
+        assertEquals(10, Logic.untilTurn(0, 10, 44))
+        assertEquals(1, Logic.untilTurn(9, 10, 44))
+        assertEquals(44, Logic.untilTurn(10, 10, 44)) // its turn is now, so the next one is a round later
+        assertEquals(43, Logic.untilTurn(55, 10, 44))
+        assertEquals(22, Logic.untilTurn(0, 0, 22))
+        for (m in Moves.entries) assertEquals(m.key, true, m.first < m.every)
+    }
 }

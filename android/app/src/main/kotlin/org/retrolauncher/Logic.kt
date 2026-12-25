@@ -2,6 +2,9 @@ package org.retrolauncher
 
 /** Plain logic with no Android classes, so it can be unit tested on a computer. */
 object Logic {
+    /** Steps from [n] to the next turn, which comes at [first] and then again after [every] steps. Never 0. */
+    fun untilTurn(n: Int, first: Int, every: Int): Int = (first - n % every + every - 1) % every + 1
+
     /**
      * Android and some apps post a notification and take it away again within a moment. Showing those would
      * push home down and up again, so a new one counts only after [wait] ms. One that was shown, went away

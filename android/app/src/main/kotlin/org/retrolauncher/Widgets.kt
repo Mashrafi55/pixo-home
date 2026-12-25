@@ -122,6 +122,9 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
     private var reel: List<Array<String>> = emptyList()
     private var frame = 0
     private var falls = false
+    private var playing = false
+    private var first = 0
+    private var every = 22
     private var visible = false
 
     init {
@@ -131,18 +134,28 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
     }
 
     /**
-     * One step of the shared [Beat]; pictures with only two frames change every third step. When it is time to rest,
-     * a picture first finishes its movement and then stays on its first frame. Rain cannot hang in the air, so it only
-     * falls slower. Returns false while resting.
+     * One step of the shared [Beat]. A picture waits for its turn, makes its movement once, and ends on its first
+     * frame. Rain cannot hang in the air, so it has no turns: it falls all the time, now faster and now slower.
+     * Pictures with only two frames change every third step. Returns false while waiting.
      */
-    fun step(n: Int, rest: Boolean): Boolean {
-        if (reel.size < 2 || (rest && !falls && frame == 0)) return false
-        if ((reel.size == 2 && n % 3 != 0) || (rest && falls && n % 2 != 0)) return true
+    fun step(n: Int): Boolean {
+        if (reel.size < 2) return false
+        if (falls) {
+            if (n % 48 >= 24 && n % 2 != 0) return true
+        } else {
+            if (!playing && n % every != first) return false
+            playing = true
+            if (reel.size == 2 && n % 3 != 0) return true
+        }
         val was = reel[frame]
         frame = (frame + 1) % reel.size
         if (!reel[frame].contentEquals(was)) invalidate() // some pictures stay for more than one step
-        return true
+        if (frame == 0) playing = false
+        return playing || falls
     }
+
+    /** How many steps after [n] its next turn is. */
+    fun untilTurn(n: Int): Int = Logic.untilTurn(n, first, every)
 
     /** Back to the first picture, which is the one that reads best when nothing moves. */
     fun rest() {
@@ -155,7 +168,9 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
      * A tiny animation, like an old LCD game. It only redraws this one small
      * view, a few times a second at most, and stops whenever the view is not on screen, the phone is in battery saver, or animations are turned off.
      */
-    fun play(name: String) {
+    fun play(name: String, first: Int = 0, every: Int = 22) {
+        this.first = first
+        this.every = every
         val all = Icons.reel(name)
         setRows(all.first(), "")
         reel = all
@@ -174,6 +189,7 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
 
     private fun restart() {
         frame = 0
+        playing = true // it moves as soon as it is seen, and takes turns after that
         if (visible && reel.size > 1) Beat.add(this) else Beat.remove(this)
     }
 
@@ -244,9 +260,6 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
  */
 object Beat {
     private const val STEP_MS = 220L
-    /** Steps of movement, and of movement and rest together: about five seconds in every eleven. */
-    private const val MOVE = 24
-    private const val CYCLE = 52
     private val handler = Handler(Looper.getMainLooper())
     private val views = LinkedHashSet<IconView>()
     /** Views on screen with a timer of their own; told when movement is switched on or off. */
@@ -257,11 +270,11 @@ object Beat {
         private set
     private val tick = object : Runnable {
         override fun run() {
-            n = (n + 1) % CYCLE
-            var busy = n < MOVE
-            for (v in views) if (v.step(n, n >= MOVE)) busy = true
-            // Everything rests: no timer either, until the next round.
-            val wait = if (busy) 1 else CYCLE - n
+            n++
+            var busy = false
+            for (v in views) if (v.step(n)) busy = true
+            // Nothing moves: no timer either, until the next turn.
+            val wait = if (busy) 1 else views.minOfOrNull { it.untilTurn(n) } ?: 1
             n += wait - 1
             handler.postDelayed(this, wait * STEP_MS)
         }

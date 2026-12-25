@@ -1162,7 +1162,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     }
 
     /** A weather icon, moving or still as chosen on the weather page. */
-    private fun move(what: Moves, icon: IconView, name: String) = if (act.prefs.moves(what)) icon.play(name) else icon.still(name)
+    private fun move(what: Moves, icon: IconView, name: String) = if (act.prefs.moves(what)) icon.play(name, what.first, what.every) else icon.still(name)
 
     // Swipe up anywhere on the home screen to open all apps.
     private fun swipe(ev: MotionEvent): Boolean {
