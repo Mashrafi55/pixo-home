@@ -72,7 +72,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     private val holiday = Tile(R.string.holiday)
     /** Beside "All clear", when no event is coming. */
     private val cup = IconView(act, ui, 26f).apply {
-        set("cup", "")
+        sky(this, "cup")
         visibility = GONE
     }
     private val screen = Tile(R.string.screen_time)
