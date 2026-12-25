@@ -121,6 +121,7 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
     private val plain = Paint().apply { isFilterBitmap = false }
     private var reel: List<Array<String>> = emptyList()
     private var frame = 0
+    private var falls = false
     private var visible = false
 
     init {
@@ -129,12 +130,18 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
         if (Build.VERSION.SDK_INT >= 35) requestedFrameRate = REQUESTED_FRAME_RATE_CATEGORY_LOW
     }
 
-    /** One step of the shared [Beat]; pictures with only two frames change every third step. */
-    fun step(n: Int) {
-        if (reel.size < 2 || (reel.size == 2 && n % 3 != 0)) return
+    /**
+     * One step of the shared [Beat]; pictures with only two frames change every third step. When it is time to rest,
+     * a picture first finishes its movement and then stays on its first frame. Rain cannot hang in the air, so it only
+     * falls slower. Returns false while resting.
+     */
+    fun step(n: Int, rest: Boolean): Boolean {
+        if (reel.size < 2 || (rest && !falls && frame == 0)) return false
+        if ((reel.size == 2 && n % 3 != 0) || (rest && falls && n % 2 != 0)) return true
         val was = reel[frame]
         frame = (frame + 1) % reel.size
         if (!reel[frame].contentEquals(was)) invalidate() // some pictures stay for more than one step
+        return true
     }
 
     /** Back to the first picture, which is the one that reads best when nothing moves. */
@@ -152,6 +159,7 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
         val all = Icons.reel(name)
         setRows(all.first(), "")
         reel = all
+        falls = Sky.falls(name)
         restart()
     }
 
@@ -236,6 +244,9 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
  */
 object Beat {
     private const val STEP_MS = 220L
+    /** Steps of movement, and of movement and rest together: about five seconds in every eleven. */
+    private const val MOVE = 24
+    private const val CYCLE = 52
     private val handler = Handler(Looper.getMainLooper())
     private val views = LinkedHashSet<IconView>()
     /** Views on screen with a timer of their own; told when movement is switched on or off. */
@@ -246,14 +257,23 @@ object Beat {
         private set
     private val tick = object : Runnable {
         override fun run() {
-            n++
-            for (v in views) v.step(n)
-            handler.postDelayed(this, STEP_MS)
+            n = (n + 1) % CYCLE
+            var busy = n < MOVE
+            for (v in views) if (v.step(n, n >= MOVE)) busy = true
+            // Everything rests: no timer either, until the next round.
+            val wait = if (busy) 1 else CYCLE - n
+            n += wait - 1
+            handler.postDelayed(this, wait * STEP_MS)
         }
     }
 
     fun add(v: IconView) {
         views.add(v)
+        n = 0 // something new came on screen: move now, not after the rest
+        if (running) {
+            handler.removeCallbacks(tick)
+            handler.postDelayed(tick, STEP_MS)
+        }
         update()
     }
 
@@ -275,6 +295,7 @@ object Beat {
         val run = allowed && views.isNotEmpty()
         if (run == running) return
         running = run
+        n = 0
         if (run) handler.postDelayed(tick, STEP_MS) else handler.removeCallbacks(tick)
     }
 }

@@ -18,6 +18,9 @@ object Sky {
         return made.getOrPut(name) { List(if (name == "fog") 16 else if (name == "storm" || name == "hail") 12 else if (name in FALLING) 6 else 8) { frame(name, it) } }
     }
 
+    /** Weather with something in the air that cannot stop there. */
+    fun falls(name: String): Boolean = name in FALLING || name == "storm" || name == "hail"
+
     private val FALLING = setOf("drizzle", "rain", "heavy", "showers", "showersnight", "sleet", "snow")
 
     private class Grid {

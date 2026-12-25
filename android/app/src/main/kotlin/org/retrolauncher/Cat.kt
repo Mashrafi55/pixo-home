@@ -12,13 +12,13 @@ object Cat {
 
     val NAMES = listOf("catsleep", "catnap", "catawake", "catwalk", "cathappy")
 
-    /** Which picture comes when. A few seconds of movement, then a rest, so that home stays calm. */
+    /** Which picture comes when. The first one is also the one it rests on, see [Beat]. */
     private val order = mapOf(
-        "catsleep" to "aabbbcccddeeeefbbbbbdddddeffffaaaaaaaaaaaaaaaa",
-        "catnap" to "aaabbcddddddddddddddddddddddddcef",
-        "catawake" to "aabbccbbadbbccbbeeffggffaaaaaaaaaaaaaadaaaaaaaaaaaaaa",
-        "catwalk" to "abcdabcdabcdabcdabcdabcdbbbbbbbbbbbbbbbbbbbb",
-        "cathappy" to "abbcdeefabbcdeefabbcdeefffffffffffffffffffff",
+        "catsleep" to "aabbbcccddeeeefbbbbbdddddeffff",
+        "catnap" to "aaabbcdddddddddddddddcef",
+        "catawake" to "aabbccbbadbbccbbeeffggff",
+        "catwalk" to "bcdabcdabcdabcdabcdabcda",
+        "cathappy" to "fabbcdeefabbcdeefabbcdee",
     )
 
     private val made = HashMap<String, List<Array<String>>>()
