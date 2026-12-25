@@ -2,6 +2,7 @@ package org.retrolauncher
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -19,6 +20,7 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.ViewConfiguration
 import android.widget.FrameLayout
+import java.util.IdentityHashMap
 import kotlin.math.abs
 import android.view.View
 import android.widget.LinearLayout
@@ -113,6 +115,10 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
     }
     private var solid = solidTone(ui.pal.ink, ui.pal.ground)
     private val bounds = Rect()
+    /** The drawings shown so far as tiny images, one dot per pixel: less work to show than a hundred squares each time. */
+    private val pictures = IdentityHashMap<Array<String>, Bitmap>()
+    private val place = Rect()
+    private val plain = Paint().apply { isFilterBitmap = false }
     private var reel: List<Array<String>> = emptyList()
     private var frame = 0
     private var visible = false
@@ -128,7 +134,7 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
         if (reel.size < 2 || (reel.size == 2 && n % 3 != 0)) return
         val was = reel[frame]
         frame = (frame + 1) % reel.size
-        if (reel[frame] !== was) invalidate()
+        if (!reel[frame].contentEquals(was)) invalidate() // some pictures stay for more than one step
     }
 
     /** Back to the first picture, which is the one that reads best when nothing moves. */
@@ -168,6 +174,7 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
     /** Shows a ready-made pixel drawing, or the letter tile for [label] when [drawing] is null. */
     fun setRows(drawing: Array<String>?, label: String) {
         reel = emptyList()
+        pictures.clear()
         Beat.remove(this)
         frame = 0
         rows = drawing
@@ -187,7 +194,17 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
         half.color = ink and 0x00FFFFFF or 0x73000000
         letterPaint.color = ground
         solid = solidTone(ink, ground)
+        pictures.clear()
         invalidate()
+    }
+
+    private fun picture(r: Array<String>): Bitmap {
+        val b = Bitmap.createBitmap(cols, lines, Bitmap.Config.ARGB_8888)
+        for (y in r.indices) for (x in r[y].indices) when (r[y][x]) {
+            '#', solid -> b.setPixel(x, y, paint.color)
+            '+' -> b.setPixel(x, y, half.color)
+        }
+        return b
     }
 
     /** The tone of a picture that is drawn in ink: its dark parts, or its bright parts when the ink is the lighter colour. */
@@ -207,24 +224,8 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
             canvas.drawText(letter, w / 2f, w / 2f - bounds.exactCenterY(), letterPaint)
             return
         }
-        for (y in r.indices) {
-            val row = r[y]
-            var x = 0
-            while (x < row.length) {
-                val c = row[x]
-                val p = when (c) {
-                    '#', solid -> paint
-                    '+' -> half
-                    else -> null
-                }
-                if (p != null) {
-                    var x2 = x
-                    while (x2 < row.length && row[x2] == c) x2++
-                    canvas.drawRect(edge(x).toFloat(), edge(y).toFloat(), edge(x2).toFloat(), edge(y + 1).toFloat(), p)
-                    x = x2
-                } else x++
-            }
-        }
+        place.set(0, 0, edge(cols), edge(lines))
+        canvas.drawBitmap(pictures.getOrPut(r) { picture(r) }, null, place, plain)
     }
 }
 
