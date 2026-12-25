@@ -110,6 +110,19 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         isVerticalScrollBarEnabled = false
         overScrollMode = OVER_SCROLL_NEVER
     }
+    /** Every block (or row of small ones) with the place of its first view in the column. */
+    private val parts = ArrayList<Pair<String, Int>>()
+    private val moreRow = row(MORE).apply { gravity = Gravity.CENTER }
+    private val moreText = ui.label(act, 20f, "", ui.pal.mid)
+    private val edge = rule(act, ui.pal.mid)
+    private val moreBox = FrameLayout(act)
+    /** The name of the first block that does not fit, or null when everything does. */
+    private var next: String? = null
+    private var nextTop = 0
+    private var cut = false
+    /** Views that were given extra room, with the height and top margin they had. */
+    private val moved = ArrayList<Triple<View, Int, Int>>()
+
     /** False when the blocks are scrolled down, so a swipe down has to scroll them back first. */
     val atTop: Boolean get() = scroll.scrollY == 0
 
@@ -124,6 +137,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         column.clipChildren = false
         addView(scroll, LayoutParams(MATCH, 0, 1f))
         build()
+        buildMore()
 
         val find = field(ui.label(act, 28f, act.getString(R.string.find_app), ui.pal.mid))
         ui.pressable(find)
@@ -170,6 +184,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         var ruled = false
         while (i < blocks.size) {
             val b = blocks[i]
+            parts += b to column.childCount
             when {
                 b in HEAD -> {
                     // Clock, weather and the note line form the top of the screen, closed by one dark line.
@@ -209,6 +224,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
                     // Small blocks sit two to a row; a lone one takes the whole row.
                     var first = true
                     while (i < blocks.size && blocks[i] in Logic.SMALL) {
+                        if (!first) parts += blocks[i] to column.childCount
                         val a = tile(blocks[i])
                         val c = blocks.getOrNull(i + 1)?.takeIf { it in Logic.SMALL }?.let { tile(it) }
                         if (!first || !ruled) column.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
@@ -255,6 +271,114 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         showTasks()
         showMusic()
         showAlerts()
+    }
+
+    // ---- more below
+
+    /** One line above the search: the name of what is below, or while scrolled the edge the blocks slide behind. */
+    private fun buildMore() {
+        moreRow.addView(moreText)
+        moreRow.addView(IconView(act, ui, 14f).apply {
+            set("down", "")
+            tint(ui.pal.mid, ui.pal.ground)
+        }, lp(WRAP, WRAP, left = 8f))
+        ui.pressable(moreRow)
+        moreRow.setOnClickListener { scroll.smoothScrollTo(0, nextTop) }
+        moreBox.addView(moreRow, FrameLayout.LayoutParams(MATCH, MATCH))
+        moreBox.addView(edge, FrameLayout.LayoutParams(MATCH, ui.px(1f)))
+        addView(moreBox, LayoutParams(MATCH, 0))
+        scroll.setOnScrollChangeListener { _, _, _, _, _ -> showMore() }
+    }
+
+    private fun showMore() {
+        val name = next ?: return
+        val text = if (name == "month") monthTitle.text.toString() else act.getString(blockName(name))
+        if (moreText.text.toString() != text) moreText.text = text
+        moreRow.visibility = if (atTop) VISIBLE else INVISIBLE
+        edge.visibility = if (atTop && !cut) INVISIBLE else VISIBLE
+    }
+
+    /** Measures home once as it is, and again if the blocks do not fit, so that none is cut in half above the search. */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        for ((v, h, top) in moved) (v.layoutParams as LayoutParams).let {
+            it.height = h
+            it.topMargin = top
+        }
+        val was = moved.isNotEmpty()
+        moved.clear()
+        moreBox.layoutParams.height = 0
+        if (was || next != null) again()
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+
+        next = null
+        cut = false
+        val from = ArrayList<Pair<String, Int>>()
+        val tops = ArrayList<Int>()
+        val ends = ArrayList<Int>()
+        var y = column.paddingTop
+        var part = 0
+        for (i in 0 until column.childCount) {
+            while (part < parts.size && parts[part].second <= i) {
+                from += parts[part++]
+                tops += y
+                ends += y
+            }
+            val v = column.getChildAt(i)
+            if (v.visibility == GONE) continue
+            val p = v.layoutParams as LayoutParams
+            if (v === favourites) {
+                // Each row of apps counts by itself, so the rows that fit stay on the first page.
+                var rowTop = y + p.topMargin
+                for (j in 0 until v.childCount) {
+                    val rp = v.getChildAt(j).layoutParams as LayoutParams
+                    if (j > 0) {
+                        from += "apps" to i
+                        tops += rowTop
+                        ends += rowTop
+                    }
+                    rowTop += rp.topMargin + v.getChildAt(j).measuredHeight + rp.bottomMargin
+                    ends[ends.size - 1] = rowTop
+                }
+                y += p.topMargin + v.measuredHeight + p.bottomMargin
+                continue
+            }
+            y += p.topMargin + v.measuredHeight + p.bottomMargin
+            // Empty room at the end of a block is nothing to scroll to.
+            if (v !is Space && v.measuredHeight > 0 && ends.isNotEmpty()) ends[ends.size - 1] = y
+        }
+        val room = scroll.measuredHeight
+        if (Logic.fold(room, tops, ends, 0).first < 0) return
+        val more = ui.px(MORE)
+        val (at, push) = Logic.fold(room - more, tops, ends, (room * .2f).toInt())
+        next = from[at].first
+        nextTop = tops[at] + push
+        cut = push == 0 && tops[at] < room - more
+        moreBox.layoutParams.height = more
+        if (push > 0) {
+            // The free room goes around the apps when they come first, otherwise above the block.
+            val spaces = (0 until from[at].second).map { column.getChildAt(it) }.filter { it is Space }
+            val takers = spaces.ifEmpty { listOf(column.getChildAt(from[at].second)) }
+            takers.forEachIndexed { i, v ->
+                val p = v.layoutParams as LayoutParams
+                moved += Triple(v, p.height, p.topMargin)
+                val share = push / takers.size + if (i < push % takers.size) 1 else 0
+                if (v is Space && spaces.isNotEmpty()) p.height += share else p.topMargin += share
+                v.forceLayout()
+            }
+        }
+        again()
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    private fun again() {
+        moreBox.forceLayout()
+        column.forceLayout()
+        scroll.forceLayout()
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        post { showMore() } // changing a text during the layout itself would be lost
     }
 
     /** The open tasks, at most three. Tap one to tick it off; tap the heading to add or arrange. */
@@ -988,6 +1112,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     companion object {
         const val MAX_FAVOURITES = 12
+        private const val MORE = 32f
         private const val DOUBLE_TAP = 400L
         private val HEAD = setOf("clock", "weather", "info")
     }

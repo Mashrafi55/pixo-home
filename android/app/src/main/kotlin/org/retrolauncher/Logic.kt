@@ -2,6 +2,17 @@ package org.retrolauncher
 
 /** Plain logic with no Android classes, so it can be unit tested on a computer. */
 object Logic {
+    /**
+     * What is below the fold of home. The blocks run from [tops] to [ends] and [room] of them is visible.
+     * Gives the first block that does not fit, or -1, and how far to push it down so that it is not cut:
+     * only when no more than [small] of it would show, because pushing a big piece away leaves a hole.
+     */
+    fun fold(room: Int, tops: List<Int>, ends: List<Int>, small: Int): Pair<Int, Int> {
+        val next = tops.indices.firstOrNull { ends[it] > tops[it] && ends[it] > room } ?: return -1 to 0
+        val piece = room - tops[next]
+        return next to if (tops[next] > 0 && piece in 1..small) piece else 0
+    }
+
 
     /**
      * Filters [items] by [query]. Names that start with the query come first,

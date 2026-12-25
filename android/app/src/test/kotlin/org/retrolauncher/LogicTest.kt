@@ -337,4 +337,15 @@ class LogicTest {
         assertEquals(6, Icons.reel("sun").size)
         assertEquals(6, Icons.reel("rain").size)
     }
+
+    @Test fun blocksAreNotCutInHalf() {
+        val tops = listOf(0, 100, 300)
+        val ends = listOf(100, 300, 700)
+        assertEquals(-1 to 0, Logic.fold(700, tops, ends, 90))
+        assertEquals(2 to 20, Logic.fold(320, tops, ends, 90)) // a small piece goes below the fold
+        assertEquals(2 to 0, Logic.fold(500, tops, ends, 90)) // a big piece stays
+        assertEquals(2 to 0, Logic.fold(300, tops, ends, 90)) // fits exactly
+        assertEquals(0 to 0, Logic.fold(50, tops, ends, 90)) // never pushes the first block away
+        assertEquals(-1 to 0, Logic.fold(300, listOf(0, 300), listOf(300, 300), 90)) // an empty block does not count
+    }
 }

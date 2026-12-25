@@ -89,24 +89,7 @@ class EditHomeScreen(act: HomeActivity) : Screen(act) {
         rebuild()
     }
 
-    private fun name(block: String): String = act.getString(
-        when (block) {
-            "clock" -> R.string.block_clock
-            "weather" -> R.string.block_weather
-            "info" -> R.string.block_info
-            "tasks" -> R.string.tasks
-            "music" -> R.string.block_music
-            "alerts" -> R.string.notifications
-            "month" -> R.string.block_month
-            "upcoming" -> R.string.block_upcoming
-            "event" -> R.string.block_event
-            "holiday" -> R.string.block_holiday
-            "screen" -> R.string.block_screen
-            "steps" -> R.string.block_steps
-            "focus" -> R.string.focus
-            else -> R.string.block_apps
-        },
-    )
+    private fun name(block: String): String = act.getString(blockName(block))
 
     private fun save() {
         act.prefs.put("blocks", Logic.formatBlocks(blocks))
@@ -593,4 +576,22 @@ class NotificationsScreen(act: HomeActivity) : Screen(act) {
         clear.setTextColor(if (any) ui.pal.ink else ui.pal.mid)
         clear.isEnabled = any
     }
+}
+
+/** The name of a home block, for Edit home and for the hint above the search line. */
+fun blockName(block: String): Int = when (block) {
+    "clock" -> R.string.block_clock
+    "weather" -> R.string.block_weather
+    "info" -> R.string.block_info
+    "tasks" -> R.string.tasks
+    "music" -> R.string.block_music
+    "alerts" -> R.string.notifications
+    "month" -> R.string.block_month
+    "upcoming" -> R.string.block_upcoming
+    "event" -> R.string.block_event
+    "holiday" -> R.string.block_holiday
+    "screen" -> R.string.block_screen
+    "steps" -> R.string.block_steps
+    "focus" -> R.string.focus
+    else -> R.string.block_apps
 }
