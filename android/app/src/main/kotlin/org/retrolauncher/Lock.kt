@@ -2,15 +2,18 @@ package org.retrolauncher
 
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
+import android.net.Uri
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.widget.LinearLayout
 import android.widget.TextView
 
 private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
@@ -93,41 +96,83 @@ class LockService : AccessibilityService() {
     }
 }
 
-/** Says what the permission is for before sending anyone to Android's warning. */
+/** Says what a permission is for before sending anyone to Android's own page, where it can be switched on or off. */
 @SuppressLint("ViewConstructor")
-class LockTapScreen(act: HomeActivity) : Screen(act) {
+abstract class AccessScreen(act: HomeActivity, title: Int, note: Int, private val help: Int) : Screen(act) {
     private val state = ui.label(act, 20f, color = ui.pal.mid)
     private val button = ui.label(act, 28f, bold = true)
-    private val find = ui.label(act, 20f, act.getString(R.string.lock_find), ui.pal.mid)
+    private val find = ui.label(act, 20f, color = ui.pal.mid)
+    /** What to do when Android refuses, which it does on Android 13 and newer for apps from outside the Play Store. */
+    private val blocked = LinearLayout(act).apply { orientation = VERTICAL }
 
     init {
         val head = row(52f)
-        head.addView(ui.label(act, 40f, act.getString(R.string.lock_tap), bold = true), lp(0, WRAP, 1f))
+        head.addView(ui.label(act, 40f, act.getString(title), bold = true), lp(0, WRAP, 1f))
         head.addView(state)
         addView(head, LayoutParams(MATCH, WRAP))
-        addView(para(ui.label(act, 22f, act.getString(R.string.lock_note))), lp(MATCH, WRAP, top = 10f))
+        addView(para(ui.label(act, 22f, act.getString(note))), lp(MATCH, WRAP, top = 10f))
         addView(rule(act, ui.pal.line), lp(MATCH, ui.px(1f), top = 18f))
         val r = row(56f)
         r.addView(button)
         ui.pressable(r)
-        r.setOnClickListener {
-            if (LockService.active) {
-                LockService.turnOff()
-                onShown()
-            } else act.start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
+        r.setOnClickListener { tapped() }
         addView(r, LayoutParams(MATCH, WRAP))
         addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
         addView(para(find), lp(MATCH, WRAP, top = 14f))
-        onShown()
+        if (Build.VERSION.SDK_INT >= 33) {
+            val info = row(56f)
+            info.addView(ui.label(act, 28f, act.getString(R.string.open_app_info), bold = true))
+            ui.pressable(info)
+            info.setOnClickListener { act.start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", act.packageName, null))) }
+            blocked.addView(para(ui.label(act, 20f, act.getString(R.string.access_blocked), ui.pal.mid)), lp(MATCH, WRAP, top = 14f))
+            blocked.addView(rule(act, ui.pal.line), lp(MATCH, ui.px(1f), top = 14f))
+            blocked.addView(info, LayoutParams(MATCH, WRAP))
+            blocked.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
+        }
+        addView(blocked, LayoutParams(MATCH, WRAP))
     }
+
+    protected abstract fun isOn(): Boolean
+    protected abstract fun turnOffText(): Int
+    protected abstract fun tapped()
 
     /** Also runs on the way back from Android's settings. */
     override fun onShown() {
-        val on = LockService.active
+        val on = isOn()
         state.setText(if (on) R.string.on else R.string.off)
-        button.setText(if (on) R.string.lock_turn_off else R.string.lock_turn_on)
+        button.setText(if (on) turnOffText() else R.string.lock_turn_on)
+        find.setText(help)
         find.visibility = if (on) View.GONE else View.VISIBLE
+        blocked.visibility = if (on) View.GONE else View.VISIBLE
+    }
+}
+
+@SuppressLint("ViewConstructor")
+class LockTapScreen(act: HomeActivity) : AccessScreen(act, R.string.lock_tap, R.string.lock_note, R.string.lock_find) {
+    init { onShown() }
+
+    override fun isOn() = LockService.active
+    override fun turnOffText() = R.string.lock_turn_off
+    override fun tapped() {
+        if (LockService.active) {
+            LockService.turnOff()
+            onShown()
+        } else act.start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+}
+
+@SuppressLint("ViewConstructor")
+class NotifyAccessScreen(act: HomeActivity) : AccessScreen(act, R.string.notification_counts, R.string.notify_note, R.string.notify_find) {
+    init { onShown() }
+
+    override fun isOn() = NotifyService.allowed(act)
+    override fun turnOffText() = R.string.notify_turn_off // only Android's own page can take it away
+    override fun tapped() {
+        val own = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+            .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(act, NotifyService::class.java).flattenToString())
+        val all = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        // Straight to Pixo's own switch where Android has such a page (11 and newer), otherwise the list of apps.
+        act.startFirst(if (Build.VERSION.SDK_INT >= 30) listOf(own, all) else listOf(all))
     }
 }
 

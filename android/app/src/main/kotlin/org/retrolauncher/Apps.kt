@@ -428,7 +428,7 @@ class AppRepo private constructor(private val ctx: Context) {
     }
 
     fun entry(s: ShortcutInfo): AppEntry {
-        val label = (s.shortLabel ?: s.longLabel)?.toString()?.trim().orEmpty().ifEmpty { s.`package` }
+        val label = Logic.oneLine((s.shortLabel ?: s.longLabel)?.toString(), 60) ?: s.`package`
         val user = s.userHandle
         val key = Logic.shortcutKey(s.`package`, s.id) + if (user == Process.myUserHandle()) "" else "#" + user.hashCode()
         val stamp = Integer.toHexString((s.lastChangedTimestamp.toString() + "/" + CONVERTER).hashCode())

@@ -105,7 +105,7 @@ object Logic {
 
     /** The first line of some text with real content, spaces collapsed, cut to [max] characters. Null if empty. */
     fun oneLine(raw: String?, max: Int): String? {
-        val line = raw?.lineSequence()?.map { it.trim().replace(Regex("\\s+"), " ") }?.firstOrNull { it.isNotEmpty() } ?: return null
+        val line = raw?.take(2000)?.lineSequence()?.map { it.trim().replace(Regex("\\s+"), " ") }?.firstOrNull { it.isNotEmpty() } ?: return null
         return line.take(max)
     }
 

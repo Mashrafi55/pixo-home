@@ -538,6 +538,7 @@ class SignalWatcher(private val ctx: Context, private val onChange: () -> Unit) 
     var dataOff = false
         private set
 
+    @SuppressLint("MissingPermission") // the network permission is enough; a phone that refuses is caught by attempt
     private fun readData() = attempt {
         val sub = SubscriptionManager.getDefaultDataSubscriptionId().takeIf { it >= 0 } ?: dataSub
         val data = if (sub >= 0) tm?.createForSubscriptionId(sub) else tm

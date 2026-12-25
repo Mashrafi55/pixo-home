@@ -1,6 +1,7 @@
 package org.retrolauncher
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -288,6 +289,18 @@ class LogicTest {
         val all = listOf("a", "gone", "b", "c", "extra")
         assertEquals(listOf("c", "gone", "a", "b", "extra"), Logic.reorder(all, listOf("a", "b", "c"), 2, 0))
         assertEquals(all, Logic.reorder(all, listOf("a", "b", "c"), 1, 1))
+    }
+
+    @Test fun hugeOrBrokenTextIsHarmless() {
+        val junk = listOf("", "\u0000", "\n\n\n", ",,,::", "a".repeat(1_000_000), " \t".repeat(200_000), "\uD83D", "1".repeat(50_000) + "\n" + "0x\n".repeat(50_000))
+        for (j in junk) {
+            assertEquals(Logic.BLOCKS.sorted(), Logic.parseBlocks(j, "list").map { it.first }.sorted())
+            val tasks = Logic.parseTasks(j)
+            assertTrue(tasks.size <= 500)
+            Logic.parseStyles(j)
+            assertTrue((Logic.oneLine(j, 60) ?: "").length <= 60)
+            assertTrue(Logic.addTask(emptyList(), j).all { it.text.length <= 500 && '\n' !in it.text })
+        }
     }
 
     @Test fun shortcutKeysAreSafeToSave() {

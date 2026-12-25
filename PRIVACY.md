@@ -1,0 +1,29 @@
+# Privacy
+
+Pixo Home has no account, no ads and no tracking. Your settings, tasks and app order stay on your phone, are not copied to an online backup, and are removed when you uninstall it.
+
+## What uses the internet
+
+| What | What is sent | To |
+|---|---|---|
+| Weather, once you set a place | The position of the city, or your approximate location if you choose that, rounded to about a kilometre | open-meteo.com |
+| Looking up a city | The name you type | open-meteo.com |
+| Google suggestions, off until you switch them on | What you type in the search bar | Google |
+| Searching the web | Your search opens in your browser | Google, through your browser |
+
+Like every website, these services also see your internet address. Nothing else is sent, and nothing is sent to the makers of Pixo Home.
+
+## Permissions
+
+All are optional, asked for only when you switch on the part that needs them, and can be taken back in Android's settings.
+
+| Permission | Used for |
+|---|---|
+| Notification access | Waiting notifications, numbers on icons, music buttons. Android lets an app with this access see the text of every notification; Pixo Home shows it on your phone and does not save or send it. |
+| Accessibility | Double tap to lock, and keeping the top bar in place over chat bubbles. It is set up so that it cannot read the screen. |
+| Calendar | Next event and holidays |
+| Location, approximate only | Weather where you are |
+| Physical activity | Steps |
+| Usage access | Screen time |
+
+The code is open, so all of this can be checked.

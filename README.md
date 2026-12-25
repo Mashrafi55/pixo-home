@@ -52,10 +52,19 @@ Make it yours:
 
 ## Install
 
-1. Get the APK file (the Android app file) and open it on the phone. Android asks once to allow installing from there.
+This is an early **test version**. It was tested on a Pixel 7 and on emulators, not yet on real phones of other brands.
+
+1. Download `Pixo-Home-0.2.0.apk` (the Android app file) from [Releases](https://github.com/Mashrafi55/pixo-home/releases) and open it. Android asks once to allow installing from there, and may warn that it does not know the app. In some countries Google Play Protect may block it.
 2. Press the Home button and choose **Pixo Home**.
 
+**"App was denied access" or "Restricted setting"?** Android 13 and newer does this for apps from outside the Play Store. Open the phone's Settings > Apps > Pixo Home, tap the three dots, then **Allow restricted settings**. Only notification access and double tap to lock need this.
+
 To go back, choose your old launcher in Settings > Apps > Default apps > Home app.
+
+**Is the file real?** Only download it from this page. Its SHA-256 code is in the release notes. The signing certificate's SHA-256 is
+`48b3c8d6ca75e61d94d18f82edbddeed41e4f5d972c691fa040673a21f06b795`
+
+**Found a problem?** Please open an [issue](https://github.com/Mashrafi55/pixo-home/issues) with your phone model and Android version.
 
 ## Top bar
 
@@ -67,9 +76,9 @@ Every phone maker draws its network icons in its own way. In **Setup > Top bar**
 
 Compared side by side with the real bar on a Pixel 7 (Android 17) and plain Android 16. Android 8 was tested with its own bar. Other brands have not been tried on a real phone yet; screenshots of both bars are very welcome.
 
-## Permissions
+## Privacy and permissions
 
-All optional. Accessibility is used only for double tap to lock and to keep the top bar in place while a chat bubble is open; it cannot read the screen, and everything else works without it.
+No account, no ads, no tracking. All permissions are optional. [PRIVACY.md](PRIVACY.md) says what each one is for and what uses the internet.
 
 ## Build
 

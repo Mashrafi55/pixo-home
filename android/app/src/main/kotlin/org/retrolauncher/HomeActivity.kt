@@ -140,12 +140,13 @@ class HomeActivity : Activity() {
         private var current: Network? = null
 
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-            val known = Build.VERSION.SDK_INT >= 29 && caps.signalStrength != NetworkCapabilities.SIGNAL_STRENGTH_UNSPECIFIED
+            val strength = if (Build.VERSION.SDK_INT >= 29) caps.signalStrength else Int.MIN_VALUE // the same as "unspecified"
+            val known = strength != Int.MIN_VALUE
             val steps = SignalStyle.of(this@HomeActivity).wifi != null
             val level = when {
                 !known -> if (steps) 4 else 3
-                steps -> Logic.wifiLevel5(caps.signalStrength)
-                else -> Logic.wifiLevel(caps.signalStrength)
+                steps -> Logic.wifiLevel5(strength)
+                else -> Logic.wifiLevel(strength)
             }
             runOnUiThread {
                 if (network != current) fresh()
@@ -517,9 +518,16 @@ class HomeActivity : Activity() {
     /** Opens Android's own question; nothing is removed without a yes there. */
     fun uninstall(e: AppEntry) = start(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", e.component.packageName, null)).putExtra(Intent.EXTRA_USER, e.user))
 
+    /** Android's settings start over, or an old page that is still open there would show instead of the one asked for. */
+    private fun fresh(intent: Intent): Intent {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (intent.action?.startsWith("android.settings.") == true) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        return intent
+    }
+
     fun start(intent: Intent) {
         try {
-            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            startActivity(fresh(intent))
         } catch (ex: RuntimeException) {
             Toast.makeText(this, R.string.cant_open, Toast.LENGTH_SHORT).show()
         }
@@ -529,7 +537,7 @@ class HomeActivity : Activity() {
     fun startFirst(intents: List<Intent>): Boolean {
         for (i in intents) {
             try {
-                startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                startActivity(fresh(i))
                 return true
             } catch (ex: RuntimeException) {
                 // Not on this phone; try the next one.

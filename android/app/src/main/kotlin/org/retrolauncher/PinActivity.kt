@@ -31,6 +31,8 @@ class PinActivity : Activity() {
         val e = repo.entry(info)
 
         val root = FrameLayout(this)
+        // Taps do nothing while another app draws over this panel, so nobody can be tricked into tapping Add.
+        root.filterTouchesWhenObscured = true
         root.setBackgroundColor((ui.pal.ink and 0x00FFFFFF) or 0x66000000)
         root.setOnClickListener { finish() }
         val panel = LinearLayout(this).apply {

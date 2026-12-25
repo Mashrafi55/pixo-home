@@ -301,7 +301,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         names.addView(songArtist, lp(MATCH, WRAP, top = 4f))
         ui.pressable(names)
         names.setOnClickListener {
-            if (!NotifyService.allowed(act)) act.start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            if (!NotifyService.allowed(act)) act.open(NotifyAccessScreen(act))
             else if (!music.open()) music.pkg?.let { p -> act.packageManager.getLaunchIntentForPackage(p)?.let { act.start(it) } }
         }
         r.addView(names, lp(0, WRAP, 1f, left = 12f))
@@ -367,7 +367,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         head.addView(ui.label(act, 20f, note, ui.pal.mid))
         ui.pressable(head)
         head.setOnClickListener {
-            if (allowed) act.open(NotificationsScreen(act)) else act.start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            if (allowed) act.open(NotificationsScreen(act)) else act.open(NotifyAccessScreen(act))
         }
         alerts.addView(head, LayoutParams(MATCH, WRAP))
         for (a in list.take(3)) {

@@ -400,11 +400,12 @@ class SetupScreen(act: HomeActivity) : Screen(act) {
         setting(s(R.string.edit_home), s(R.string.edit_home_what)) { act.open(EditHomeScreen(act)) { SetupScreen(act) } }
         val open = Logic.parseTasks(act.prefs.text("tasks")).count { !it.done }
         setting(s(R.string.tasks), if (open == 0) "" else s(R.string.tasks_left).format(open)) { act.open(TasksScreen(act)) { SetupScreen(act) } }
-        setting(s(R.string.notification_counts), s(if (NotifyService.allowed(act)) R.string.on else R.string.off)) { act.start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        setting(s(R.string.notification_counts), s(if (NotifyService.allowed(act)) R.string.on else R.string.off)) { act.open(NotifyAccessScreen(act)) { SetupScreen(act) } }
         setting(s(R.string.weather_place), act.prefs.text("placeName") ?: s(R.string.not_set)) { act.open(PlaceScreen(act)) { SetupScreen(act) } }
         setting(s(R.string.wallpaper), "") { act.open(WallScreen(act)) { SetupScreen(act) } }
         if (LockService.possible) setting(s(R.string.lock_tap), s(if (LockService.active) R.string.on else R.string.off)) { act.open(LockTapScreen(act)) { SetupScreen(act) } }
         setting(s(R.string.default_launcher), s(if (act.isDefaultLauncher()) R.string.yes else R.string.no)) { act.start(Intent(Settings.ACTION_HOME_SETTINGS)) }
+        setting(s(R.string.about), AboutScreen.version(act)) { act.open(AboutScreen(act)) { SetupScreen(act) } }
     }
 
     private fun setting(name: String, value: String, onTap: () -> Unit): TextView {
