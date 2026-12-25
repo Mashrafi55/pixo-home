@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the app-logo options as one picture: design/logo/options.png.
+"""Draws the app-logo options as one picture: build/logo/options.png.
 
 Every logo is described in Android's icon space: a 108 x 108 square of which
 the middle circle (72 wide) is what a phone shows, and the middle 66 is always
@@ -8,6 +8,7 @@ safe. Shapes are either LCD segments (bars with pointed ends) or squares on a
 
     python3 tools/logo.py            # all options, one sheet
     python3 tools/logo.py --apply B  # put option B into the Android app
+    python3 tools/logo.py --readme B # the picture at the top of the README
 """
 import math
 import os
@@ -17,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONTS = os.path.join(ROOT, "android/app/src/main/assets/fonts")
-OUT = os.path.join(ROOT, "design/logo")
+OUT = os.path.join(ROOT, "build/logo")
 
 GROUND = (0xC3, 0xCC, 0xAA)
 INK = (0x1C, 0x24, 0x16)
@@ -351,7 +352,7 @@ NAMES = [
 ]
 
 def preview(key):
-    """One logo in dark, big and at phone sizes: design/logo/logo.png."""
+    """One logo in dark, big and at phone sizes: build/logo/logo.png."""
     shapes = next(o[3] for o in OPTIONS if o[0] == key)
     img = Image.new("RGB", (560, 300), (38, 40, 38))
     kinds = [
@@ -378,6 +379,11 @@ if __name__ == "__main__":
         print(sheet([], keep, "Logo in dark", "dark.png", DARK_GROUND, DARK_INK))
     elif "--preview" in sys.argv:
         print(preview(sys.argv[sys.argv.index("--preview") + 1]))
+    elif "--readme" in sys.argv:
+        key = sys.argv[sys.argv.index("--readme") + 1]
+        path = os.path.join(ROOT, "screens/show/logo.png")
+        icon(next(o[3] for o in OPTIONS if o[0] == key), 256, ground=DARK_GROUND, ink=DARK_INK, shape="square").save(path, optimize=True)
+        print(path)
     elif "--apply" in sys.argv:
         print(apply(sys.argv[sys.argv.index("--apply") + 1]))
     else:

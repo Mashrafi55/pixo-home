@@ -1,6 +1,8 @@
-# Pixo Home
+<p align="center"><img src="screens/show/logo.png" width="96" alt="Pixo Home logo"></p>
 
-A retro launcher for Android: a calm, minimalist home screen that looks like an old green LCD.
+<h1 align="center">Pixo Home</h1>
+
+<p align="center">A retro launcher for Android: a calm, minimalist home screen that looks like an old green LCD.</p>
 
 <table>
 <tr>
@@ -28,8 +30,20 @@ Five colours, five clocks, four fonts, three layouts and ten pixel wallpapers, i
 </tr>
 </table>
 
+Make it yours:
+
+<table>
+<tr>
+<td align="center"><img src="screens/show/move-apps.gif" width="240" alt="An app is held and dragged to another place"><br>Hold an app and drag it</td>
+<td align="center"><img src="screens/show/edit-home.gif" width="240" alt="A block is held and dragged up in Edit home"><br>Move, add and remove blocks</td>
+<td align="center"><img src="screens/show/flip-clock.gif" width="240" alt="The flip clock turns to the next minute"><br>The flip clock turns every minute</td>
+</tr>
+</table>
+
+## Features
+
 - Big clock, animated pixel weather, pixel icons made from your own apps
-- Hold an app on home and drag it to move it
+- Hold an app on home and drag it to move it; blocks move the same way in **Setup > Edit home**
 - One search bar for apps and the web
 - Optional blocks: music, notifications, events, holidays, screen time, steps, tasks, month
 - Websites and other shortcuts from "Add to Home screen"
@@ -60,3 +74,9 @@ All optional. Accessibility is used only for double tap to lock and to keep the 
 ## Build
 
 Needs the Android SDK and JDK 17 or newer. From the `android` folder: `./gradlew assembleDebug`
+
+The tests run with `./gradlew testDebugUnitTest`. The pictures above come from `tools/show.py`, which needs an emulator and ffmpeg, and use made-up data.
+
+## Fonts
+
+The fonts are free under the SIL Open Font License; the texts are in [android/licenses](android/licenses).
