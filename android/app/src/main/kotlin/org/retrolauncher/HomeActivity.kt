@@ -692,11 +692,12 @@ class HomeActivity : Activity() {
     /** Draws edge to edge and hides Android's own status bar, which a launcher cannot restyle. */
     @Suppress("DEPRECATION")
     private fun styleWindow() {
+        // Asked for first: creating it reads the theme, which would undo the settings below.
+        val decor = window.decorView
         window.setBackgroundDrawable(null) // home or a screen always covers it; painting it too would be wasted work
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
-        val decor = window.decorView
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
             val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS

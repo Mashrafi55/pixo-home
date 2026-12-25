@@ -415,7 +415,6 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     private inner class Tile(title: Int) {
         val box = LinearLayout(act).apply {
             orientation = VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
             minimumHeight = ui.px(98f)
         }
         val valueRow = row(0f)
@@ -466,7 +465,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     private fun pair(a: Tile, b: Tile?): LinearLayout {
         val r = LinearLayout(act)
-        r.gravity = Gravity.CENTER_VERTICAL
+        r.gravity = Gravity.TOP // titles side by side stay on one line
         a.box.setPadding(0, ui.px(10f), ui.px(14f), ui.px(10f))
         r.addView(a.box, LayoutParams(0, WRAP, 1f))
         if (b != null) {
@@ -626,7 +625,23 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         )
     }
 
+    /** The day a shown holiday starts, or 0. */
+    private var holidayDay = 0L
+
+    /** When the holiday block already says "Today" with the date, the date above the clock would only repeat it. */
+    private fun showDate() {
+        if (!act.phonesBar) return
+        val repeats = has("holiday") && holidayDay == Blocks.startOfDay()
+        date.visibility = if (repeats) GONE else VISIBLE
+        (clock.layoutParams as? LayoutParams)?.let {
+            it.topMargin = ui.px(if (repeats) 16f else 6f)
+            clock.layoutParams = it
+        }
+    }
+
     private fun showData(d: HomeData) {
+        holidayDay = if (d.calendarAllowed && d.holidayTitle != null) Blocks.startOfDay(d.holidayTime) else 0L
+        showDate()
         val askCalendar = { act.ask(Manifest.permission.READ_CALENDAR) }
         if (!d.calendarAllowed) {
             event.off(askCalendar)
@@ -752,6 +767,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         if (day != shownDay) {
             shownDay = day
             date.text = SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date(now.timeInMillis))
+            showDate()
             if (has("month")) {
                 month.refresh()
                 monthTitle.text = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date(now.timeInMillis))

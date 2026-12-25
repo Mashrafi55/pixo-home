@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <color name="ground">#C3CCAA</color>
     <!-- The app logo sits on the dark ("night") colour. -->
     <color name="logo_ground">#1D211B</color>
@@ -8,6 +8,8 @@
         <item name="android:windowBackground">@color/ground</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- No white strip behind the three buttons at the bottom. -->
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:colorAccent">@color/ink</item>
         <item name="android:windowAnimationStyle">@null</item>
