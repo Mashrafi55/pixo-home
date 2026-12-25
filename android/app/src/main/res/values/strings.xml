@@ -162,7 +162,8 @@
     <string name="steps">Steps</string>
     <string name="off">Off</string>
     <string name="tap_to_turn_on">Tap to turn on</string>
-    <string name="nothing">Nothing</string>
+    <string name="all_clear">All clear</string>
+    <string name="add_event">+ Add an event</string>
     <string name="next_30_days">Next 30 days</string>
     <string name="none_found">None found</string>
     <string name="add_holiday_calendar">Add a holiday calendar</string>

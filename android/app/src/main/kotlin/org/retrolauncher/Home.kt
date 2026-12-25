@@ -70,6 +70,11 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     // Small blocks
     private val event = Tile(R.string.next_event)
     private val holiday = Tile(R.string.holiday)
+    /** Beside "All clear", when no event is coming. */
+    private val cup = IconView(act, ui, 26f).apply {
+        set("cup", "")
+        visibility = GONE
+    }
     private val screen = Tile(R.string.screen_time)
     private val steps = Tile(R.string.steps)
     private val focus = Tile(R.string.focus)
@@ -259,6 +264,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             }
             i++
         }
+        if (has("event")) event.valueRow.addView(cup, lp(WRAP, WRAP, left = 8f))
         if (has("screen")) screen.valueRow.addView(bars, lp(WRAP, WRAP, left = 8f))
         if (has("steps")) {
             steps.box.removeView(steps.sub)
@@ -722,6 +728,9 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         act.start(Intent(Intent.ACTION_VIEW, uri.build()))
     }
 
+    /** The phone's own page for a new event; Pixo never writes in the calendar itself. */
+    private fun addEvent() = act.start(Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI))
+
     private fun app(pkg: String) = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg)
 
     /** The phone's own screen-time page (Digital Wellbeing, or the maker's version of it). */
@@ -768,11 +777,13 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         showDate()
         val askCalendar = { act.ask(Manifest.permission.READ_CALENDAR) }
         if (!d.calendarAllowed) {
+            cup.visibility = GONE
             event.off(askCalendar)
             holiday.off(askCalendar)
         } else {
             val title = d.eventTitle
-            if (title == null) event.show(act.getString(R.string.nothing), act.getString(R.string.next_30_days), null)
+            cup.visibility = if (title == null) VISIBLE else GONE
+            if (title == null) event.show(act.getString(R.string.all_clear), act.getString(R.string.add_event)) { addEvent() }
             else event.show(title, whenText(d.eventTime, d.eventAllDay)) { openCalendar(d.eventTime) }
             val h = d.holidayTitle
             if (h == null) holiday.show(act.getString(R.string.none_found), act.getString(R.string.add_holiday_calendar), null)
