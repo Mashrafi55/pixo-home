@@ -1,0 +1,462 @@
+package org.retrolauncher
+
+/** Plain logic with no Android classes, so it can be unit tested on a computer. */
+object Logic {
+
+    /**
+     * Filters [items] by [query]. Names that start with the query come first,
+     * then names where a later word starts with it, then names that contain it.
+     * The incoming order is kept inside each group.
+     */
+    fun <T> search(items: List<T>, query: String, label: (T) -> String): List<T> {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return items
+        val starts = ArrayList<T>()
+        val words = ArrayList<T>()
+        val contains = ArrayList<T>()
+        for (item in items) {
+            val l = label(item).lowercase()
+            if (l.startsWith(q)) starts.add(item)
+            else if (wordStarts(l, q)) words.add(item)
+            else if (l.contains(q)) contains.add(item)
+        }
+        starts.addAll(words)
+        starts.addAll(contains)
+        return starts
+    }
+
+    private fun wordStarts(label: String, q: String): Boolean {
+        var i = label.indexOf(q)
+        while (i >= 0) {
+            if (i > 0 && !label[i - 1].isLetterOrDigit()) return true
+            i = label.indexOf(q, i + 1)
+        }
+        return false
+    }
+
+    /** The group an app is listed under: its first letter, or '#' for anything else. */
+    fun section(label: String): Char {
+        val c = label.trim().firstOrNull() ?: return '#'
+        return if (c.isLetter()) c.uppercaseChar() else '#'
+    }
+
+    private val HINTS = listOf(
+        "phone" to listOf("phone", "dialer"),
+        "messages" to listOf("messag", "sms"),
+        "camera" to listOf("camera"),
+        "browser" to listOf("browser", "chrome", "firefox", "brave"),
+        "music" to listOf("music", "spotify"),
+        "notes" to listOf("notes", "keep"),
+        "gallery" to listOf("gallery", "photos"),
+        "maps" to listOf("maps"),
+    )
+
+    /**
+     * Which hand-drawn icon fits an app, or null for a plain letter tile.
+     * [roles] maps a package name to an icon for the phone's default apps.
+     */
+    fun iconKind(label: String, pkg: String, roles: Map<String, String>): String? {
+        roles[pkg]?.let { return it }
+        val l = label.lowercase()
+        for ((kind, hints) in HINTS) if (hints.any { l.contains(it) }) return kind
+        return null
+    }
+
+    /** Groups the weather service's numeric codes (WMO codes) into the few kinds the launcher draws. */
+    fun sky(code: Int): String = when (code) {
+        0 -> "clear"
+        1, 2 -> "partly"
+        3 -> "cloudy"
+        45, 48 -> "fog"
+        56, 57, 66, 67 -> "sleet"
+        in 51..55 -> "drizzle"
+        65, 82 -> "heavy"
+        in 61..63 -> "rain"
+        in 71..77, 85, 86 -> "snow"
+        80, 81 -> "showers"
+        96, 99 -> "hail"
+        in 95..99 -> "storm"
+        else -> "cloudy"
+    }
+
+    /** The pixel icon for a kind of sky. Drawn in [Sky], except the sun and the snowflake. */
+    fun skyIcon(sky: String, day: Boolean, temp: Int = 99): String = when (sky) {
+        "fog", "drizzle", "rain", "heavy", "sleet", "snow", "storm", "hail" -> sky
+        "showers" -> if (day) "showers" else "showersnight"
+        else -> dryIcon(sky, day, temp)
+    }
+
+    /** Dry weather: a snowflake when it is freezing cold, otherwise sun, moon or clouds. */
+    private fun dryIcon(sky: String, day: Boolean, temp: Int): String = when {
+        temp <= COLD -> "cold"
+        sky == "clear" -> if (day) "sun" else "moon"
+        sky == "partly" -> if (day) "partly" else "partlynight"
+        else -> "cloud"
+    }
+
+    const val COLD = 5
+    const val MAX_TASKS = 50
+    const val TASK_LENGTH = 120
+
+    class Task(val text: String, val done: Boolean)
+
+    /** One tidy line from whatever was typed or shared: first line only, spaces collapsed, cut to a sane length. */
+    fun cleanTask(raw: String?): String? = oneLine(raw, TASK_LENGTH)
+
+    /** The first line of some text with real content, spaces collapsed, cut to [max] characters. Null if empty. */
+    fun oneLine(raw: String?, max: Int): String? {
+        val line = raw?.lineSequence()?.map { it.trim().replace(Regex("\\s+"), " ") }?.firstOrNull { it.isNotEmpty() } ?: return null
+        return line.take(max)
+    }
+
+    const val EQ_BARS = 9
+    const val EQ_SEGMENTS = 8
+
+    /**
+     * Height of one equaliser bar at one moment: a zigzag that travels sideways, with a small flicker on top.
+     * It is a drawn pattern, not the real sound, so the launcher never needs to listen to audio.
+     */
+    fun eqHeight(bar: Int, phase: Int): Int {
+        val zigzag = kotlin.math.abs((bar * 2 + phase) % 12 - 6)
+        val flicker = (bar * 7 + phase * 5) % 3
+        return (1 + zigzag + flicker).coerceIn(1, EQ_SEGMENTS)
+    }
+
+    /** Saved as one task per line: "1" or "0" for done, then the text. */
+    fun parseTasks(saved: String?): List<Task> =
+        saved.orEmpty().split('\n').filter { it.length > 1 && (it[0] == '0' || it[0] == '1') }.take(MAX_TASKS).map { Task(it.substring(1), it[0] == '1') }
+
+    fun formatTasks(list: List<Task>): String = list.joinToString("\n") { (if (it.done) "1" else "0") + it.text }
+
+    /** Adds a task at the end. Returns the same list if there is nothing to add or the list is full. */
+    fun addTask(list: List<Task>, raw: String?): List<Task> {
+        val text = cleanTask(raw) ?: return list
+        if (list.size >= MAX_TASKS) return list
+        return list + Task(text, false)
+    }
+
+    /** Notifications per app. Each entry is a package name and whether that notification should be left out. */
+    fun countBadges(seen: List<Pair<String, Boolean>>, own: String): Map<String, Int> {
+        val out = HashMap<String, Int>()
+        for ((pkg, quiet) in seen) if (!quiet && pkg != own) out[pkg] = (out[pkg] ?: 0) + 1
+        return out
+    }
+
+    /** The number on an icon: nothing for zero, "9+" past nine so it always fits. */
+    fun badgeText(count: Int): String = if (count <= 0) "" else if (count > 9) "9+" else count.toString()
+
+    /** A position rounded to about one kilometre: plenty for weather, and it never pins down a street. */
+    fun roundCoord(v: Double): Double = Math.round(v * 100.0) / 100.0
+
+    const val PIXEL_GRID = 24
+
+    /** A one-colour shape as a silhouette. [cover] is how much of each cell the shape fills, 0 to 1. Null if it is nearly empty or nearly full. */
+    fun pixelShape(cover: FloatArray, n: Int): Array<String>? {
+        val on = BooleanArray(n * n) { cover[it] >= .45f }
+        val fill = on.count { it }.toFloat() / (n * n)
+        if (fill < .16f || fill > .9f) return null // too thin to read at icon size, or a plain block
+        return Array(n) { y -> String(CharArray(n) { x -> if (on[y * n + x]) '#' else '.' }) }
+    }
+
+    /**
+     * A full-colour icon as a three-tone pixel picture with a dark outline. Each cell has how solid
+     * it is ([alpha]) and how bright ([lum]), 0 to 1. '#' is the outline, 'd' dark, '+' half-tone,
+     * 'b' bright, '.' empty. Dark and bright are kept apart from the outline so that a light-on-dark
+     * screen can draw the bright parts instead of the dark ones; otherwise it would show a negative.
+     * The two brightness cut-offs are chosen per icon, where its own tones separate best,
+     * so dark and light pictures both come out balanced. Null when the picture is one flat colour, also after the cut-offs.
+     * With [grey] off there is one cut-off and no half-tone.
+     */
+    fun pixelPicture(lum: FloatArray, alpha: FloatArray, n: Int, grey: Boolean = true): Array<String>? {
+        val solid = BooleanArray(n * n) { alpha[it] >= .5f }
+        val values = (0 until n * n).filter { solid[it] }.map { lum[it] }
+        if (values.size < 4) return null
+        if (values.max() - values.min() < .12f) return null
+        val (dark, bright) = if (grey) cutoffs(values) else cutoff(values).let { Pair(it, it) }
+        fun at(x: Int, y: Int) = x in 0 until n && y in 0 until n && solid[y * n + x]
+        val rows = Array(n) { y ->
+            String(CharArray(n) { x ->
+                val i = y * n + x
+                when {
+                    !solid[i] -> '.'
+                    !(at(x - 1, y) && at(x + 1, y) && at(x, y - 1) && at(x, y + 1)) -> '#' // the outline
+                    lum[i] < dark -> 'd'
+                    lum[i] < bright -> '+'
+                    else -> 'b'
+                }
+            })
+        }
+        // Nothing inside the outline: an empty box says less than the app's first letter.
+        return rows.takeIf { r -> r.joinToString("").filter { it in "d+b" }.toSet().size > 1 }
+    }
+
+    /** Splits brightness values into two groups that are as different from each other as possible (Otsu's method). */
+    private fun cutoff(values: List<Float>): Float {
+        val bins = 32
+        val p = FloatArray(bins)
+        for (v in values) p[(v * bins).toInt().coerceIn(0, bins - 1)] += 1f / values.size
+        var mean = 0f
+        for (b in 0 until bins) mean += p[b] * (b + .5f) / bins
+        var w = 0f
+        var m = 0f
+        var best = -1f
+        var cut = -1
+        for (b in 0 until bins - 1) {
+            w += p[b]
+            m += p[b] * (b + .5f) / bins
+            if (w < .08f || w > .92f) continue // both tones must actually be used
+            val gap = m / w - (mean - m) / (1 - w)
+            val score = w * (1 - w) * gap * gap
+            if (score > best) {
+                best = score
+                cut = b + 1
+            }
+        }
+        return if (cut < 0) values.sorted()[values.size / 2] else cut.toFloat() / bins
+    }
+
+    /** How an app's own icon is redrawn. The first is the default. */
+    val ICON_STYLES = listOf("auto", "shape", "picture", "letter")
+
+    /** The name a shortcut is saved under. Its id can hold any character, so it is written in a safe form. */
+    fun shortcutKey(pkg: String, id: String): String = pkg + "/@" + java.net.URLEncoder.encode(id, "UTF-8")
+
+    /** Styles picked by hand, one per line: the style, a space, the app's key. */
+    fun parseStyles(saved: String?): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        for (line in saved.orEmpty().split('\n')) {
+            val style = line.substringBefore(' ')
+            val key = line.substringAfter(' ', "")
+            if (style in ICON_STYLES && key.isNotEmpty()) out[key] = style
+        }
+        return out
+    }
+
+    fun formatStyles(styles: Map<String, String>): String = styles.entries.joinToString("\n") { it.value + " " + it.key }
+
+    /**
+     * A converted icon as it is saved. [stamp] changes when the app is updated, so an old drawing can be told apart.
+     * [rows] is null when the app's icon could not be turned into a drawing.
+     */
+    class SavedIcon(val stamp: String, val style: String, val rows: Array<String>?)
+
+    fun packIcon(icon: SavedIcon): String = icon.stamp + " " + icon.style + " " + (icon.rows?.joinToString("/") ?: "-")
+
+    /** Reads a saved icon; null for anything damaged, which is then simply converted again. */
+    fun unpackIcon(saved: String?, n: Int): SavedIcon? {
+        val parts = saved?.split(' ') ?: return null
+        if (parts.size != 3 || parts[0].isEmpty() || parts[1] !in ICON_STYLES) return null
+        if (parts[2] == "-") return SavedIcon(parts[0], parts[1], null)
+        val rows = parts[2].split('/')
+        if (rows.size != n || rows.any { r -> r.length != n || r.any { it !in "#d+b." } }) return null
+        return SavedIcon(parts[0], parts[1], rows.toTypedArray())
+    }
+
+    /** Splits brightness values into three groups that are as different from each other as possible (Otsu's method, for three). */
+    private fun cutoffs(values: List<Float>): Pair<Float, Float> {
+        val bins = 32
+        val p = FloatArray(bins)
+        for (v in values) p[(v * bins).toInt().coerceIn(0, bins - 1)] += 1f / values.size
+        val w = FloatArray(bins + 1) // running share
+        val m = FloatArray(bins + 1) // running share times brightness
+        for (b in 0 until bins) {
+            w[b + 1] = w[b] + p[b]
+            m[b + 1] = m[b] + p[b] * (b + .5f) / bins
+        }
+        val mean = m[bins]
+        var best = -1f
+        var cut = Pair(-1, -1)
+        for (a in 1 until bins - 1) for (b in a + 1 until bins) {
+            val w0 = w[a]
+            val w1 = w[b] - w[a]
+            val w2 = w[bins] - w[b]
+            if (w0 < .08f || w1 < .08f || w2 < .08f) continue // every tone must actually be used
+            val d0 = m[a] / w0 - mean
+            val d1 = (m[b] - m[a]) / w1 - mean
+            val d2 = (m[bins] - m[b]) / w2 - mean
+            val score = w0 * d0 * d0 + w1 * d1 * d1 + w2 * d2 * d2
+            if (score > best) {
+                best = score
+                cut = Pair(a, b)
+            }
+        }
+        if (cut.first < 0) {
+            val mid = values.sorted()[values.size / 2]
+            return Pair(mid, mid)
+        }
+        return Pair(cut.first.toFloat() / bins, cut.second.toFloat() / bins)
+    }
+
+    /** Letters and numbers for the Focus code, without the ones that look alike on a pixel screen (O 0, I 1, S 5, Z 2, B 8). */
+    private const val CODE_CHARS = "ACDEFGHJKLMNPQRTUVWXY34679"
+    const val CODE_LENGTH = 8
+
+    fun newCode(random: kotlin.random.Random = kotlin.random.Random): String =
+        String(CharArray(CODE_LENGTH) { CODE_CHARS[random.nextInt(CODE_CHARS.length)] })
+
+    /** What was typed, without spaces and in capitals, so neither matters. */
+    fun cleanCode(typed: String): String = typed.filter { !it.isWhitespace() }.uppercase(java.util.Locale.ROOT)
+
+    const val BREAK_MS = 5 * 60_000L
+
+    /** Whether Focus stops an app from opening now. [freeUntil] is when its five free minutes end, if it has any. */
+    fun paused(on: Boolean, picked: List<String>, key: String, freeUntil: Long?, now: Long): Boolean =
+        on && key in picked && (freeUntil == null || now >= freeUntil)
+
+    /** Small, medium or large, as a multiplier. */
+    fun scale(size: String?): Float = when (size) {
+        "s" -> .85f
+        "l" -> 1.2f
+        else -> 1f
+    }
+
+
+    /** "2h 14m", or "14m" under an hour. */
+    fun duration(minutes: Int): String =
+        if (minutes < 60) "${minutes}m" else "${minutes / 60}h ${(minutes % 60).toString().padStart(2, '0')}m"
+
+    /** Wi-Fi arcs (0 to 3) from signal strength in dBm. */
+    /** Reads Google's reply: a list holding the typed text and then the suggestions. */
+    fun suggestions(reply: String): List<String> {
+        val list = org.json.JSONArray(reply).optJSONArray(1) ?: return emptyList()
+        return (0 until list.length()).map { list.optString(it).trim() }.filter { it.isNotEmpty() }.distinct()
+    }
+
+    /**
+     * Which icons of the top strip go to the right of the camera hole. [widths] are the icons left to right,
+     * each with its gap; [glued] marks one that must stay beside the icon before it. Returns the index of
+     * the first icon on the right side, or null if the ones left over do not fit in [leftRoom] either.
+     */
+    fun splitStrip(widths: List<Int>, glued: List<Boolean>, leftRoom: Int, rightRoom: Int): Int? {
+        var first = widths.size
+        var used = 0
+        while (first > 0 && used + widths[first - 1] <= rightRoom) used += widths[--first]
+        while (first < widths.size && first > 0 && glued[first]) first++
+        return first.takeIf { widths.take(it).sum() <= leftRoom }
+    }
+
+    /**
+     * One signal level of the phone's own icon as pixels: '#' lit, 'o' part of the shape but not lit.
+     * [full] is how much of each cell the full-strength icon covers and [now] the same for this level, 0 to 1.
+     */
+    fun signalArt(full: FloatArray, now: FloatArray, w: Int): Array<String> = Array(full.size / w) { y ->
+        String(CharArray(w) { x ->
+            val i = y * w + x
+            if (full[i] < .45f) '.' else if (now[i] >= full[i] * .7f) '#' else 'o'
+        })
+    }
+
+    /** True if every level lights more than the one before, so it can be read as a signal icon. */
+    fun signalReads(levels: List<Array<String>>): Boolean {
+        val lit = levels.map { art -> art.sumOf { r -> r.count { it == '#' } } }
+        return lit.zipWithNext().all { (a, b) -> b > a }
+    }
+
+    /**
+     * The short network name beside the bars, as Android writes it. The numbers are Android's
+     * own network types; [override] is what the phone asks to show instead (4G+, 5G).
+     */
+    fun networkLabel(type: Int, override: Int): String = when (override) {
+        1, 2 -> "LTE+"
+        3 -> "5G"
+        4, 5 -> "5G+"
+        else -> when (type) {
+            20 -> "5G"
+            13, 19 -> "LTE"
+            15 -> "H+"
+            8, 9, 10 -> "H"
+            3, 5, 6, 12, 14, 17 -> "3G"
+            4, 7 -> "1X"
+            2 -> "E"
+            1, 16 -> "G"
+            else -> ""
+        }
+    }
+
+    /** The same for icons with five steps, at plain Android's own limits. */
+    fun wifiLevel5(rssi: Int): Int = listOf(-88, -77, -66, -55).count { rssi >= it }
+
+    /** Whether the signal icon gets the phone's sign: mobile data is off, or it is in use and leads nowhere. */
+    fun mobileTrouble(dataOff: Boolean, inUse: Boolean, works: Boolean): Boolean = dataOff || (inUse && !works)
+
+    /** "auto" keeps the phone's own bar wherever its look is not [known]. */
+    fun phonesBar(choice: String?, known: Boolean): Boolean = when (choice) {
+        "pixo" -> false
+        "phone" -> true
+        else -> !known
+    }
+
+    /** Which part of an icon [w] wide makes room for the sign in its lower right corner: the last [bite] columns. */
+    fun cutForMark(mark: Mark, x: Int, y: Int, w: Int, bite: Int = 4): Boolean = when (mark) {
+        Mark.NONE -> false
+        Mark.BANG -> x >= w - bite && y >= 3
+        Mark.CROSS -> x >= w - bite && y >= 5
+    }
+
+    fun wifiLevel(rssi: Int): Int = when {
+        rssi >= -60 -> 3
+        rssi >= -72 -> 2
+        rssi >= -82 -> 1
+        else -> 0
+    }
+
+    /**
+     * Steps for today from the phone's step sensor, which only counts since the last restart.
+     * [day] is today's date as a number; [counter] is the sensor's running total.
+     */
+    class StepState(val day: Int, val base: Long, val carry: Long, val last: Long) {
+        fun today(): Int = (carry + last - base).coerceAtLeast(0).toInt()
+    }
+
+    fun steps(old: StepState?, day: Int, counter: Long): StepState = when {
+        old == null || old.day != day -> StepState(day, counter, 0, counter)
+        counter < old.last -> StepState(day, 0, old.carry + old.last - old.base, counter) // phone restarted
+        else -> StepState(day, old.base, old.carry, counter)
+    }
+
+    /** Home blocks, in their default order. The small ones sit two to a row. */
+    val BLOCKS = listOf("clock", "weather", "info", "music", "month", "upcoming", "event", "holiday", "screen", "steps", "focus", "tasks", "alerts", "apps")
+    val SMALL = setOf("event", "holiday", "screen", "steps", "focus")
+
+    /** The three home layouts are only starting points: which blocks are on, and in what order. */
+    fun presetBlocks(layout: String): List<Pair<String, Boolean>> {
+        val on = when (layout) {
+            "list" -> listOf("clock", "weather", "info", "music", "alerts", "apps")
+            "calendar" -> listOf("clock", "weather", "music", "alerts", "month", "upcoming", "apps")
+            else -> listOf("clock", "weather", "music", "alerts", "event", "holiday", "screen", "steps", "apps")
+        }
+        return on.map { it to true } + BLOCKS.filter { it !in on }.map { it to false }
+    }
+
+    /** Reads the saved block list, ignoring anything unknown and adding blocks that are new since it was saved. */
+    fun parseBlocks(saved: String?, layout: String): List<Pair<String, Boolean>> {
+        if (saved.isNullOrEmpty()) return presetBlocks(layout)
+        val out = ArrayList<Pair<String, Boolean>>()
+        for (part in saved.split(',')) {
+            val key = part.substringBefore(':')
+            if (key in BLOCKS && out.none { it.first == key }) out.add(key to part.endsWith(":1"))
+        }
+        for (key in BLOCKS) if (out.none { it.first == key }) out.add(key to false)
+        return out
+    }
+
+    fun formatBlocks(list: List<Pair<String, Boolean>>): String = list.joinToString(",") { it.first + ":" + if (it.second) "1" else "0" }
+
+    fun <T> move(list: List<T>, from: Int, to: Int): List<T> {
+        if (from == to || from !in list.indices || to !in list.indices) return list
+        val out = list.toMutableList()
+        out.add(to, out.removeAt(from))
+        return out
+    }
+
+    /** Where the hour and minute hands point, in degrees from the top. */
+    fun clockHands(hour24: Int, minute: Int): Pair<Double, Double> = Pair((hour24 % 12) * 30 + minute * .5, minute * 6.0)
+
+    /** Clock digits for the seven-segment font, where '!' is an unlit digit. */
+    fun clockDigits(hour24: Int, minute: Int, use24: Boolean): String {
+        val mm = minute.toString().padStart(2, '0')
+        if (use24) return hour24.toString().padStart(2, '0') + ":" + mm
+        val h = if (hour24 % 12 == 0) 12 else hour24 % 12
+        return (if (h < 10) "!$h" else "$h") + ":" + mm
+    }
+}

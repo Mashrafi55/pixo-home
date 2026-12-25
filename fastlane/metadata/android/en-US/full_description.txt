@@ -1,0 +1,22 @@
+Pixo Home is a retro launcher for Android. It turns your home screen into a calm green LCD, like an old pocket computer: a big digit clock, pixel icons and only what you need.
+
+WHAT YOU GET
+• A big clock, the weather with small pixel animations, and your favourite apps
+• Pixel icons made from the icons of your own apps
+• One search bar for apps and the web
+• Optional blocks: music, notifications, next event, holidays, screen time, steps, tasks and a month calendar
+• Five colours, four fonts and three layouts
+• Pixel wallpapers for home and the lock screen
+• Focus: chosen apps ask for a short code before they open
+
+SMALL AND LIGHT
+The app is under 1 MB. It has no ads, no account and no tracking. Animations rest when you are not using the phone.
+
+YOUR TOP BAR, YOUR WAY
+Every phone maker draws its network icons differently. Pixo Home copies your phone's look where it can, and otherwise leaves your phone's own bar in place. You can choose in Setup.
+
+PERMISSIONS
+Everything is optional and is asked for only when you switch on the part that needs it.
+• Accessibility: only for double tap to lock, and to keep the top bar in place while a chat bubble is open. It cannot read your screen. Everything else works without it.
+• Notification access: for the music and notification blocks. Nothing leaves the phone.
+• The internet is used for the weather, web search and, only if you switch them on, Google's search suggestions.

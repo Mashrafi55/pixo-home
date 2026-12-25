@@ -1,0 +1,303 @@
+package org.retrolauncher
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class LogicTest {
+    private val apps = listOf("Alarm", "Calculator", "Calendar", "Camera", "Google Calendar", "Scan", "Voice Recorder")
+
+    @Test fun stripAroundCamera() {
+        val loose = List(4) { false }
+        assertEquals(0, Logic.splitStrip(List(4) { 10 }, loose, 0, 40))
+        assertEquals(2, Logic.splitStrip(List(4) { 10 }, loose, 20, 25))
+        assertNull(Logic.splitStrip(List(4) { 10 }, loose, 15, 25))
+        assertEquals(3, Logic.splitStrip(List(4) { 10 }, listOf(false, false, true, false), 30, 25))
+    }
+
+    @Test fun signalShapes() {
+        val full = floatArrayOf(0f, 1f, 1f, 1f)
+        val none = Logic.signalArt(full, floatArrayOf(0f, .3f, .3f, .3f), 2)
+        val some = Logic.signalArt(full, floatArrayOf(0f, .3f, 1f, .3f), 2)
+        assertEquals(listOf(".o", "#o"), some.toList())
+        assertEquals(true, Logic.signalReads(listOf(none, some)))
+        assertEquals(false, Logic.signalReads(listOf(some, some)))
+    }
+
+    @Test fun networkTrouble() {
+        assertEquals(true, Logic.mobileTrouble(dataOff = true, inUse = false, works = true))
+        assertEquals(true, Logic.mobileTrouble(dataOff = false, inUse = true, works = false))
+        assertEquals(false, Logic.mobileTrouble(dataOff = false, inUse = false, works = false)) // on Wi-Fi
+        assertEquals(false, Logic.mobileTrouble(dataOff = false, inUse = true, works = true))
+    }
+
+    @Test fun topBarChoice() {
+        assertEquals(false, Logic.phonesBar("auto", known = true))
+        assertEquals(true, Logic.phonesBar("auto", known = false))
+        assertEquals(true, Logic.phonesBar(null, known = false))
+        assertEquals(false, Logic.phonesBar("pixo", known = false))
+        assertEquals(true, Logic.phonesBar("phone", known = true))
+    }
+
+    @Test fun roomForTheMark() {
+        assertEquals(false, Logic.cutForMark(Mark.NONE, 10, 8, 11))
+        assertEquals(true, Logic.cutForMark(Mark.BANG, 7, 3, 11))
+        assertEquals(false, Logic.cutForMark(Mark.BANG, 6, 8, 11))
+        assertEquals(false, Logic.cutForMark(Mark.CROSS, 9, 4, 11))
+        assertEquals(listOf(0, 1, 2, 3, 4), listOf(-95, -80, -70, -60, -50).map { Logic.wifiLevel5(it) })
+    }
+
+    @Test fun handsOfTheClock() {
+        assertEquals(Pair(0.0, 0.0), Logic.clockHands(0, 0))
+        assertEquals(Pair(105.0, 180.0), Logic.clockHands(15, 30))
+        assertEquals(Pair(359.5, 354.0), Logic.clockHands(23, 59))
+    }
+
+    @Test fun networkNames() {
+        assertEquals("LTE", Logic.networkLabel(13, 0))
+        assertEquals("LTE+", Logic.networkLabel(13, 1))
+        assertEquals("5G", Logic.networkLabel(13, 3))
+        assertEquals("H+", Logic.networkLabel(15, 0))
+        assertEquals("", Logic.networkLabel(0, 0))
+    }
+
+    @Test fun emptyQueryKeepsEverything() {
+        assertEquals(apps, Logic.search(apps, "  ") { it })
+    }
+
+    @Test fun startOfNameComesFirstThenWordsThenContains() {
+        assertEquals(
+            listOf("Calculator", "Calendar", "Camera", "Google Calendar", "Scan"),
+            Logic.search(apps, "ca") { it },
+        )
+    }
+
+    @Test fun searchIgnoresCase() {
+        assertEquals(listOf("Voice Recorder"), Logic.search(apps, "RECORD") { it })
+    }
+
+    @Test fun noMatchGivesEmptyList() {
+        assertEquals(emptyList<String>(), Logic.search(apps, "zz") { it })
+    }
+
+    @Test fun sections() {
+        assertEquals('C', Logic.section("camera"))
+        assertEquals('#', Logic.section("2048"))
+        assertEquals('#', Logic.section(""))
+    }
+
+    @Test fun iconFromRoleBeatsName() {
+        assertEquals("phone", Logic.iconKind("Contacts", "com.example.dial", mapOf("com.example.dial" to "phone")))
+    }
+
+    @Test fun iconFromName() {
+        assertEquals("gallery", Logic.iconKind("Photos", "a.b", emptyMap()))
+        assertEquals("notes", Logic.iconKind("Keep Notes", "a.b", emptyMap()))
+        assertNull(Logic.iconKind("Bank", "a.b", emptyMap()))
+    }
+
+    @Test fun everyIconIsARectangle() {
+        for (name in Icons.names) {
+            val rows = Icons.rows(name)!!
+            assertEquals(name, 1, rows.map { it.length }.toSet().size)
+        }
+    }
+
+    @Test fun weatherIconsHaveBothFrames() {
+        for (sky in listOf("clear", "partly", "cloudy", "fog", "drizzle", "rain", "heavy", "showers", "sleet", "snow", "storm", "hail")) {
+            for (day in listOf(true, false)) {
+                val icon = Logic.skyIcon(sky, day)
+                val reel = Icons.reel(icon)
+                assertEquals("$icon moves", true, reel.map { it.joinToString() }.toSet().size > 1)
+                for (f in reel) assertEquals(icon, setOf(24), f.map { it.length }.toSet() + f.size)
+            }
+        }
+    }
+
+    @Test fun skyFromCode() {
+        assertEquals("clear", Logic.sky(0))
+        assertEquals("rain", Logic.sky(63))
+        assertEquals("storm", Logic.sky(95))
+        assertEquals("hail", Logic.sky(99))
+        assertEquals("heavy", Logic.sky(65))
+        assertEquals("heavy", Logic.sky(82))
+        assertEquals("sleet", Logic.sky(66))
+        assertEquals("snow", Logic.sky(86))
+        assertEquals("cloudy", Logic.sky(1234))
+    }
+
+    @Test fun durations() {
+        assertEquals("14m", Logic.duration(14))
+        assertEquals("2h 05m", Logic.duration(125))
+    }
+
+    @Test fun stepsAcrossDayAndRestart() {
+        var s = Logic.steps(null, 1, 1000)
+        assertEquals(0, s.today())
+        s = Logic.steps(s, 1, 1500)
+        assertEquals(500, s.today())
+        s = Logic.steps(s, 1, 40) // restart: sensor starts again from zero
+        assertEquals(540, s.today())
+        s = Logic.steps(s, 2, 90) // next day
+        assertEquals(0, s.today())
+    }
+
+    @Test fun presetsListEveryBlockOnce() {
+        for (layout in listOf("list", "dashboard", "calendar")) {
+            assertEquals(Logic.BLOCKS.sorted(), Logic.presetBlocks(layout).map { it.first }.sorted())
+        }
+        assertEquals(listOf("clock", "weather", "info", "music", "alerts", "apps"), Logic.presetBlocks("list").filter { it.second }.map { it.first })
+    }
+
+    @Test fun savedBlocksSurviveRoundTripAndBadInput() {
+        val list = Logic.move(Logic.presetBlocks("dashboard"), 1, 3)
+        assertEquals(list, Logic.parseBlocks(Logic.formatBlocks(list), "dashboard"))
+        val odd = Logic.parseBlocks("steps:1,bogus:1,steps:0,clock:0", "dashboard")
+        assertEquals(Logic.BLOCKS.size, odd.size)
+        assertEquals("steps" to true, odd[0])
+        assertEquals("clock" to false, odd[1])
+    }
+
+    @Test fun moveKeepsEverything() {
+        assertEquals(listOf(2, 3, 1, 4), Logic.move(listOf(1, 2, 3, 4), 0, 2))
+        assertEquals(listOf(1, 2, 3, 4), Logic.move(listOf(1, 2, 3, 4), 0, 9))
+    }
+
+    @Test fun clockDigits() {
+        assertEquals("!9:41", Logic.clockDigits(21, 41, false))
+        assertEquals("12:05", Logic.clockDigits(0, 5, false))
+        assertEquals("12:00", Logic.clockDigits(12, 0, false))
+        assertEquals("09:41", Logic.clockDigits(9, 41, true))
+        assertEquals("21:41", Logic.clockDigits(21, 41, true))
+    }
+
+    @Test fun tasksAreCleanedAndKept() {
+        assertEquals("Buy milk", Logic.cleanTask("  \n Buy   milk \nsecond line"))
+        assertEquals(null, Logic.cleanTask("  \n "))
+        assertEquals(Logic.TASK_LENGTH, Logic.cleanTask("x".repeat(500))!!.length)
+        var list = Logic.addTask(emptyList(), "One")
+        list = Logic.addTask(list, "Two")
+        list = Logic.addTask(list, null)
+        assertEquals(2, list.size)
+        val back = Logic.parseTasks(Logic.formatTasks(list + Logic.Task("Done one", true)))
+        assertEquals(listOf("One", "Two", "Done one"), back.map { it.text })
+        assertEquals(listOf(false, false, true), back.map { it.done })
+        repeat(100) { list = Logic.addTask(list, "t$it") }
+        assertEquals(Logic.MAX_TASKS, list.size)
+        assertEquals(0, Logic.parseTasks("garbage\nx").size)
+    }
+
+    @Test fun coldDryWeatherShowsSnowflake() {
+        assertEquals("cold", Logic.skyIcon("clear", true, 2))
+        assertEquals("sun", Logic.skyIcon("clear", true, 20))
+        assertEquals("rain", Logic.skyIcon("rain", true, 2))
+        for (n in listOf("cold1", "cold2")) assertEquals(12, Icons.rows(n)!!.size)
+        for (n in listOf("cold1", "cold2")) for (r in Icons.rows(n)!!) assertEquals(12, r.length)
+    }
+
+    @Test fun badgesCountWaitingNotifications() {
+        val seen = listOf("a" to false, "a" to false, "a" to true, "b" to true, "me" to false, "c" to false)
+        assertEquals(mapOf("a" to 2, "c" to 1), Logic.countBadges(seen, "me"))
+        assertEquals("", Logic.badgeText(0))
+        assertEquals("3", Logic.badgeText(3))
+        assertEquals("9+", Logic.badgeText(42))
+    }
+
+    @Test fun equaliserStaysInRangeAndMoves() {
+        val frames = (0 until 24).map { phase -> (0 until Logic.EQ_BARS).map { Logic.eqHeight(it, phase) } }
+        for (f in frames) for (h in f) assertEquals(true, h in 1..Logic.EQ_SEGMENTS)
+        assertEquals(true, frames.toSet().size > 6)
+        for (n in listOf("play", "pause", "next", "prev", "close")) {
+            assertEquals(12, Icons.rows(n)!!.size)
+            for (r in Icons.rows(n)!!) assertEquals(n, 12, r.length)
+        }
+    }
+
+    @Test fun positionsAreRoundedToAboutAKilometre() {
+        assertEquals(23.81, Logic.roundCoord(23.810331), 0.0)
+        assertEquals(-0.13, Logic.roundCoord(-0.127758), 0.0)
+    }
+
+    @Test fun appIconsBecomePixelDrawings() {
+        val n = 6
+        // A one-colour shape becomes a silhouette; a nearly empty or nearly full one gives nothing.
+        val cover = FloatArray(36) { if (it % 6 in 2..3 && it / 6 in 1..4) 1f else 0f }
+        assertEquals(listOf("......", "..##..", "..##..", "..##..", "..##..", "......"), Logic.pixelShape(cover, n)!!.toList())
+        assertEquals(null, Logic.pixelShape(FloatArray(36), n))
+        assertEquals(null, Logic.pixelShape(FloatArray(36) { 1f }, n))
+        // A picture gets a dark outline and three tones inside, by brightness.
+        val lum = FloatArray(36) { (it % 6) / 5f }
+        val pic = Logic.pixelPicture(lum, FloatArray(36) { 1f }, n)!!
+        assertEquals("######", pic[0])
+        assertEquals('#', pic[2][0])
+        assertEquals('#', pic[2][5])
+        assertEquals('d', pic[2][1])
+        assertEquals('b', pic[2][4])
+        assertEquals(true, pic[2].contains('+'))
+        // One flat colour gives nothing (the letter tile is used).
+        assertEquals(null, Logic.pixelPicture(FloatArray(36) { .5f }, FloatArray(36) { 1f }, n))
+        assertEquals(null, Logic.pixelPicture(FloatArray(36) { .5f }, FloatArray(36), n))
+    }
+
+    @Test fun twoToneIconsHaveNoGrey() {
+        val lum = FloatArray(36) { (it % 6) / 5f }
+        val pic = Logic.pixelPicture(lum, FloatArray(36) { 1f }, 6, grey = false)!!
+        assertEquals(false, pic.any { it.contains('+') })
+        assertEquals("#d", pic[2].substring(0, 2))
+        assertEquals('b', pic[2][4])
+    }
+
+    @Test fun savedIconsSurviveRoundTripAndBadInput() {
+        val icon = Logic.unpackIcon(Logic.packIcon(Logic.SavedIcon("a1", "shape", arrayOf("#.", "+#"))), 2)!!
+        assertEquals("a1", icon.stamp)
+        assertEquals("shape", icon.style)
+        assertEquals(listOf("#.", "+#"), icon.rows!!.toList())
+        val none = Logic.unpackIcon(Logic.packIcon(Logic.SavedIcon("a1", "auto", null)), 2)!!
+        assertNull(none.rows)
+        for (bad in listOf(null, "", "a1", "a1 auto", " auto -", "a1 odd -", "a1 auto #.", "a1 auto #./#", "a1 auto #./#x", "a1 auto #./## more"))
+            assertNull(bad, Logic.unpackIcon(bad, 2))
+    }
+
+    @Test fun iconStylesSurviveRoundTripAndBadInput() {
+        val styles = mapOf("a.b/.Main" to "letter", "c.d/.Main#10" to "shape")
+        assertEquals(styles, Logic.parseStyles(Logic.formatStyles(styles)))
+        assertEquals(emptyMap<String, String>(), Logic.parseStyles(null))
+        assertEquals(mapOf("a.c/.Main" to "auto"), Logic.parseStyles("odd a.b/.Main\nauto a.c/.Main\nshape\n"))
+    }
+
+    @Test fun aBoxWithNothingInItIsNoPicture() {
+        val n = 12
+        val solid = FloatArray(n * n) { 1f }
+        // Grey, with one bright spot on the rim, which the outline hides.
+        assertEquals(null, Logic.pixelPicture(FloatArray(n * n) { if (it == 5) 1f else .5f }, solid, n))
+        assertEquals(true, Logic.pixelPicture(FloatArray(n * n) { if (it % n < 6) .1f else .9f }, solid, n) != null)
+    }
+
+    @Test fun shortcutKeysAreSafeToSave() {
+        val key = Logic.shortcutKey("com.x", "a b\nc=1#/2")
+        assertEquals("com.x/@a+b%0Ac%3D1%23%2F2", key)
+        assertEquals(mapOf(key to "shape"), Logic.parseStyles(Logic.formatStyles(mapOf(key to "shape"))))
+    }
+
+    @Test fun focusPausesOnlyPickedAppsWhileOn() {
+        val picked = listOf("a", "b")
+        assertEquals(true, Logic.paused(true, picked, "a", null, 100))
+        assertEquals(false, Logic.paused(false, picked, "a", null, 100))
+        assertEquals(false, Logic.paused(true, picked, "c", null, 100))
+        assertEquals(false, Logic.paused(true, picked, "a", 101, 100))
+        assertEquals(true, Logic.paused(true, picked, "a", 100, 100))
+    }
+
+    @Test fun codesAreReadableAndForgiving() {
+        val random = kotlin.random.Random(1)
+        val codes = List(200) { Logic.newCode(random) }
+        assertEquals(200, codes.toSet().size)
+        assertEquals(true, codes.all { it.length == Logic.CODE_LENGTH && it.none { c -> c in "O0I1S5Z2B8" } })
+        assertEquals("K7PX4MQ9", Logic.cleanCode(" k7px 4mQ9 "))
+    }
+
+    @Test fun sunRunsForwardsAndBack() {
+        assertEquals(6, Icons.reel("sun").size)
+        assertEquals(6, Icons.reel("rain").size)
+    }
+}

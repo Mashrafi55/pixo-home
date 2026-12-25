@@ -1,0 +1,874 @@
+package org.retrolauncher
+
+import android.Manifest
+import android.app.AlarmManager
+import android.content.Context
+import android.annotation.SuppressLint
+import android.content.ComponentName
+import android.content.ContentUris
+import android.content.Intent
+import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
+import android.provider.CalendarContract
+import android.provider.Settings
+import android.util.TypedValue
+import android.text.TextPaint
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Space
+import android.widget.TextView
+import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlin.math.abs
+
+private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+private const val STEP_GOAL = 8000
+
+/**
+ * The home screen: an ordered list of blocks, then the search line.
+ * Which blocks are on, and their order, comes from Setup and Edit home.
+ * The three layouts (list, dashboard, calendar) are starting sets of blocks.
+ */
+@SuppressLint("ViewConstructor")
+class HomeScreen(act: HomeActivity) : Screen(act) {
+    private val layout = act.prefs.layout
+    private val blocks = Logic.parseBlocks(act.prefs.text("blocks"), layout).filter { it.second }.map { it.first }
+    private fun has(block: String) = block in blocks
+
+    private val column = LinearLayout(act).apply { orientation = VERTICAL }
+    private val date = ui.label(act, 22f).apply { gravity = Gravity.CENTER_HORIZONTAL }
+    private val clock = ClockView(act, ui, if (layout == "calendar") 60f else 84f, act.prefs.clockDesign)
+    private val favourites = LinearLayout(act).apply { orientation = VERTICAL }
+    private val spokenFormat get() = SimpleDateFormat(if (act.prefs.clock24) "H:mm" else "h:mm a", Locale.getDefault())
+
+    // Weather
+    private val compactWeather = layout != "dashboard"
+    private val skyIcon = IconView(act, ui, if (compactWeather) 24f else 48f)
+    private val skyText = ui.label(act, if (compactWeather) 22f else 30f, bold = !compactWeather)
+    private val skySub = ui.label(act, 20f, color = ui.pal.mid)
+    private val skySize = skyText.textSize
+    private val tomorrowLabel = ui.label(act, 20f, act.getString(R.string.tomorrow), ui.pal.mid)
+    private var weatherBox: View? = null
+    private val nextBox = LinearLayout(act).apply {
+        orientation = VERTICAL
+        gravity = Gravity.END
+    }
+    private val nextIcon = IconView(act, ui, 24f)
+    private val nextText = ui.label(act, if (compactWeather) 20f else 24f, color = if (compactWeather) ui.pal.mid else ui.pal.ink)
+
+    // Small blocks
+    private val event = Tile(R.string.next_event)
+    private val holiday = Tile(R.string.holiday)
+    private val screen = Tile(R.string.screen_time)
+    private val steps = Tile(R.string.steps)
+    private val focus = Tile(R.string.focus)
+    private val bars = BarsView(act, ui)
+    private val progress = ProgressView(act, ui)
+
+    // Calendar
+    private val month = MonthView(act, ui)
+    private val monthTitle = ui.label(act, 28f, bold = true)
+    private val monthNote = ui.label(act, 20f, color = ui.pal.mid)
+    private val upcoming = LinearLayout(act).apply { orientation = VERTICAL }
+
+    // The one-line note (holiday and alarm) and the task list
+    private val infoLeft = ui.label(act, 20f, color = ui.pal.mid)
+    private val infoRight = ui.label(act, 20f, color = ui.pal.mid)
+    private val tasks = LinearLayout(act).apply { orientation = VERTICAL }
+
+    // Music and notifications (both need notification access)
+    private val music = Music(act) { showMusic() }
+    private var musicRow: SwipeRow? = null
+    private val musicBox = LinearLayout(act).apply { orientation = VERTICAL }
+    private val eq = EqView(act, ui)
+    private val songTitle = ui.label(act, 26f, bold = true)
+    private val songArtist = ui.label(act, 20f, color = ui.pal.mid)
+    private val playIcon = IconView(act, ui, 24f)
+    private val controls = LinearLayout(act)
+    private val alerts = LinearLayout(act).apply { orientation = VERTICAL }
+
+    private var loadedAt = 0L
+    private var shownDay = -1
+    private var downX = 0f
+    private var downY = 0f
+    private var swiped = false
+
+    // Blocks scroll only if more are switched on than fit on the screen.
+    private val scroll = ScrollView(act).apply {
+        isFillViewport = true
+        isVerticalScrollBarEnabled = false
+        overScrollMode = OVER_SCROLL_NEVER
+    }
+    /** False when the blocks are scrolled down, so a swipe down has to scroll them back first. */
+    val atTop: Boolean get() = scroll.scrollY == 0
+
+    /** Home was pressed on home: back to the clock. */
+    fun toTop() = scroll.smoothScrollTo(0, 0)
+
+    init {
+        act.prefs.text("homeWall")?.let { background = SceneGround(ui, it, SceneGround.HOME) }
+        scroll.addView(column, LayoutParams(MATCH, WRAP))
+        addView(scroll, LayoutParams(MATCH, 0, 1f))
+        build()
+
+        val find = field(ui.label(act, 28f, act.getString(R.string.find_app), ui.pal.mid))
+        ui.pressable(find)
+        find.setOnClickListener { act.open(SearchScreen(act)) }
+        addView(find, LayoutParams(MATCH, WRAP))
+
+        val all = row(44f).apply { gravity = Gravity.CENTER }
+        all.addView(IconView(act, ui, 18f).apply {
+            set("up", "")
+            tint(ui.pal.mid, ui.pal.ground)
+        })
+        all.addView(ui.label(act, 22f, act.getString(R.string.all_apps), ui.pal.mid), lp(WRAP, WRAP, left = 10f))
+        ui.pressable(all)
+        all.setOnClickListener { act.open(AllAppsScreen(act)) }
+        addView(all, LayoutParams(MATCH, WRAP))
+
+        // Holding an empty part of home opens Setup. The blocks sit inside the scroll area, so it listens too.
+        val setup = OnLongClickListener {
+            act.open(SetupScreen(act))
+            true
+        }
+        setOnLongClickListener(setup)
+        column.setOnLongClickListener(setup)
+        // Two quick taps on an empty part lock the phone, if that is switched on.
+        var tapped = 0L
+        val tap = OnClickListener {
+            val now = SystemClock.uptimeMillis()
+            if (now - tapped < DOUBLE_TAP) {
+                tapped = 0
+                LockService.lock()
+            } else tapped = now
+        }
+        for (v in listOf(this, column)) {
+            v.isSoundEffectsEnabled = false
+            v.setOnClickListener(tap)
+        }
+        tick()
+    }
+
+    // ---- building
+
+    private fun build() {
+        var i = 0
+        var ruled = false
+        while (i < blocks.size) {
+            val b = blocks[i]
+            when {
+                b in HEAD -> {
+                    // Clock, weather and the note line form the top of the screen, closed by one dark line.
+                    when (b) {
+                        "clock" -> {
+                            // The phone's own bar has no date, so it goes above the clock.
+                            if (act.phonesBar) column.addView(date, lp(MATCH, WRAP, top = 8f))
+                            column.addView(clock, lp(MATCH, WRAP, top = if (act.phonesBar) 6f else 16f))
+                        }
+                        "weather" -> column.addView(weatherRow(), lp(MATCH, WRAP, top = 16f))
+                        else -> {
+                            val r = row(30f)
+                            r.addView(infoLeft, lp(0, WRAP, 1f))
+                            r.addView(infoRight, lp(WRAP, WRAP, left = 8f))
+                            column.addView(r, lp(MATCH, WRAP, top = if (compactWeather) 0f else 6f))
+                        }
+                    }
+                    if (blocks.getOrNull(i + 1) !in HEAD) {
+                        column.addView(rule(act, ui.pal.ink), lp(MATCH, ui.px(2f), top = if (b == "clock") 20f else 8f))
+                        ruled = true
+                    }
+                }
+                b == "music" -> {
+                    // Takes no room at all while nothing is playing.
+                    buildMusic()
+                    column.addView(musicBox, LayoutParams(MATCH, WRAP))
+                }
+                b == "alerts" -> {
+                    column.addView(alerts, lp(MATCH, WRAP, top = if (ruled) 0f else 8f))
+                    ruled = true
+                }
+                b == "tasks" -> {
+                    column.addView(tasks, lp(MATCH, WRAP, top = if (ruled) 0f else 8f))
+                    ruled = true
+                }
+                b in Logic.SMALL -> {
+                    // Small blocks sit two to a row; a lone one takes the whole row.
+                    var first = true
+                    while (i < blocks.size && blocks[i] in Logic.SMALL) {
+                        val a = tile(blocks[i])
+                        val c = blocks.getOrNull(i + 1)?.takeIf { it in Logic.SMALL }?.let { tile(it) }
+                        if (!first || !ruled) column.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
+                        column.addView(pair(a, c), lp(MATCH, WRAP, top = if (first) 2f else 0f))
+                        first = false
+                        i += if (c == null) 1 else 2
+                    }
+                    ruled = false
+                    continue
+                }
+                b == "month" -> {
+                    val head = row(0f)
+                    head.addView(monthTitle, lp(0, WRAP, 1f))
+                    ui.pressable(head)
+                    head.setOnClickListener { openCalendar(System.currentTimeMillis()) }
+                    head.addView(monthNote)
+                    column.addView(head, lp(MATCH, WRAP, top = 12f))
+                    column.addView(month, lp(MATCH, WRAP, top = 6f))
+                    ruled = false
+                }
+                b == "upcoming" -> {
+                    column.addView(upcoming, lp(MATCH, WRAP, top = 8f))
+                    ruled = true // it ends with its own line, so the next block does not draw another
+                }
+                b == "apps" -> {
+                    // The apps float in whatever room is left, as in the design.
+                    column.addView(Space(act), LayoutParams(MATCH, ui.px(10f), 1f))
+                    column.addView(favourites, LayoutParams(MATCH, WRAP))
+                    column.addView(Space(act), LayoutParams(MATCH, ui.px(10f), 1f))
+                    ruled = false
+                }
+            }
+            i++
+        }
+        if (has("screen")) screen.valueRow.addView(bars, lp(WRAP, WRAP, left = 8f))
+        if (has("steps")) {
+            steps.box.removeView(steps.sub)
+            steps.box.addView(progress, lp(MATCH, WRAP, top = 9f))
+        }
+        showWeather()
+        showFocus()
+        showData(HomeData())
+        showSteps(null)
+        showTasks()
+        showMusic()
+        showAlerts()
+    }
+
+    /** The open tasks, at most three. Tap one to tick it off; tap the heading to add or arrange. */
+    private fun showTasks() {
+        if (!has("tasks")) return
+        val all = Logic.parseTasks(act.prefs.text("tasks"))
+        val open = all.filter { !it.done }
+        tasks.removeAllViews()
+        if (tasks.layoutParams.let { it is LayoutParams && it.topMargin > 0 }) tasks.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
+        val head = row(34f)
+        head.addView(ui.label(act, 20f, act.getString(R.string.tasks), ui.pal.mid), lp(0, WRAP, 1f))
+        head.addView(ui.label(act, 20f, if (open.isEmpty()) act.getString(R.string.add_task) else act.getString(R.string.tasks_left, open.size), ui.pal.mid))
+        ui.pressable(head)
+        head.setOnClickListener { act.open(TasksScreen(act)) }
+        tasks.addView(head, LayoutParams(MATCH, WRAP))
+        for (t in open.take(3)) {
+            val r = row(40f)
+            r.addView(CheckView(act, ui))
+            r.addView(ui.label(act, 26f, t.text), lp(0, WRAP, 1f, left = 12f))
+            ui.pressable(r)
+            r.contentDescription = act.getString(R.string.tick_task, t.text)
+            r.setOnClickListener {
+                // Tick the first open task with this text; it stays in the Tasks screen until cleared.
+                var hit = false
+                val next = Logic.parseTasks(act.prefs.text("tasks")).map {
+                    if (!hit && !it.done && it.text == t.text) {
+                        hit = true
+                        Logic.Task(it.text, true)
+                    } else it
+                }
+                act.prefs.put("tasks", Logic.formatTasks(next))
+                showTasks()
+            }
+            tasks.addView(r, LayoutParams(MATCH, WRAP))
+        }
+        tasks.addView(rule(act, ui.pal.line), lp(MATCH, ui.px(1f), top = 4f))
+    }
+
+    private fun buildMusic() {
+        val r = row(64f)
+        r.addView(eq)
+        val names = LinearLayout(act).apply { orientation = VERTICAL }
+        names.addView(songTitle, LayoutParams(MATCH, WRAP))
+        names.addView(songArtist, lp(MATCH, WRAP, top = 4f))
+        ui.pressable(names)
+        names.setOnClickListener {
+            if (!NotifyService.allowed(act)) act.start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            else if (!music.open()) music.pkg?.let { p -> act.packageManager.getLaunchIntentForPackage(p)?.let { act.start(it) } }
+        }
+        r.addView(names, lp(0, WRAP, 1f, left = 12f))
+        fun button(icon: IconView, name: String, desc: Int, onTap: () -> Unit) {
+            icon.set(name, "")
+            val box = LinearLayout(act).apply { gravity = Gravity.CENTER }
+            box.addView(icon)
+            ui.pressable(box)
+            box.contentDescription = act.getString(desc)
+            box.setOnClickListener { onTap() }
+            controls.addView(box, LayoutParams(ui.px(40f), ui.px(48f)))
+        }
+        button(IconView(act, ui, 24f), "prev", R.string.previous_track) { music.previous() }
+        button(playIcon, "play", R.string.play_pause) { music.toggle() }
+        button(IconView(act, ui, 24f), "next", R.string.next_track) { music.next() }
+        r.addView(controls)
+        val swipe = SwipeRow(act, r) { music.hide() }
+        musicRow = swipe
+        musicBox.addView(swipe, LayoutParams(MATCH, WRAP))
+        musicBox.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
+    }
+
+    private fun appName(pkg: String?): String = act.repo.apps.firstOrNull { it.app == pkg }?.label ?: ""
+
+    private fun showMusic() {
+        if (!has("music")) return
+        val allowed = NotifyService.allowed(act)
+        val title = music.title
+        val gone = allowed && (title == null || music.hidden)
+        musicBox.visibility = if (gone) GONE else VISIBLE
+        musicRow?.canSwipe = allowed
+        if (!gone) musicRow?.back()
+        controls.visibility = if (allowed) VISIBLE else GONE
+        if (!allowed) {
+            songTitle.text = act.getString(R.string.music_off)
+            songArtist.text = act.getString(R.string.tap_to_turn_on)
+            eq.playing = false
+            return
+        }
+        songTitle.text = title ?: ""
+        songArtist.text = music.artist ?: appName(music.pkg)
+        playIcon.set(if (music.playing) "pause" else "play", "")
+        eq.playing = music.playing
+    }
+
+    /** The newest notifications, at most three; the heading opens the full list. */
+    private fun showAlerts() {
+        if (!has("alerts")) return
+        val allowed = NotifyService.allowed(act)
+        val list = NotifyService.alerts.filter { !it.seen } // ones already looked at stay out of the way
+        alerts.removeAllViews()
+        // Like the music block, it takes no room when there is nothing new.
+        alerts.visibility = if (allowed && list.isEmpty()) GONE else VISIBLE
+        if (allowed && list.isEmpty()) return
+        if (alerts.layoutParams.let { it is LayoutParams && it.topMargin > 0 }) alerts.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
+        val head = row(34f)
+        head.addView(ui.label(act, 20f, act.getString(R.string.notifications), ui.pal.mid), lp(0, WRAP, 1f))
+        val note = when {
+            !allowed -> act.getString(R.string.tap_to_turn_on)
+            list.isEmpty() -> act.getString(R.string.none)
+            else -> list.size.toString()
+        }
+        head.addView(ui.label(act, 20f, note, ui.pal.mid))
+        ui.pressable(head)
+        head.setOnClickListener {
+            if (allowed) act.open(NotificationsScreen(act)) else act.start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+        alerts.addView(head, LayoutParams(MATCH, WRAP))
+        for (a in list.take(3)) {
+            val r = alertRow(act, ui, a, appName(a.pkg), false)
+            alerts.addView(if (a.clearable) SwipeRow(act, r) { NotifyService.dismiss(a.key) } else r, LayoutParams(MATCH, WRAP))
+        }
+        alerts.addView(rule(act, ui.pal.line), lp(MATCH, ui.px(1f), top = 4f))
+    }
+
+    /** The home screen came into view or left it: music is only watched while it can be seen. */
+    fun shown(on: Boolean) {
+        if (on && has("music")) music.start() else music.stop()
+        showMusic()
+        showAlerts()
+    }
+
+    override fun onNotifications() {
+        onApps()
+        showAlerts()
+    }
+
+    private fun showInfo(d: HomeData) {
+        if (!has("info")) return
+        val h = d.holidayTitle
+        infoLeft.text = if (h != null) act.getString(R.string.holiday_when, h, whenText(d.holidayTime, true).lowercase(Locale.getDefault()))
+        else SimpleDateFormat("EEEE", Locale.getDefault()).format(Date())
+        // The next alarm comes from Android itself and needs no permission.
+        val alarm = (act.getSystemService(Context.ALARM_SERVICE) as? AlarmManager)?.nextAlarmClock?.triggerTime
+        infoRight.text = if (alarm == null) "" else {
+            val soon = alarm - System.currentTimeMillis() < 24 * 60 * 60 * 1000L
+            val f = (if (soon) "" else "EEE ") + if (act.prefs.clock24) "H:mm" else "h:mm a"
+            act.getString(R.string.alarm_at, SimpleDateFormat(f, Locale.getDefault()).format(Date(alarm)))
+        }
+    }
+
+    private fun tile(block: String): Tile = when (block) {
+        "event" -> event
+        "holiday" -> holiday
+        "screen" -> screen
+        "focus" -> focus
+        else -> steps
+    }
+
+    /** One small block: a title, a main value, and a line (or a small chart) under it. */
+    private inner class Tile(title: Int) {
+        val box = LinearLayout(act).apply {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = ui.px(98f)
+        }
+        val valueRow = row(0f)
+        val value = ui.label(act, 28f, bold = true)
+        val sub = ui.label(act, 20f)
+
+        init {
+            box.addView(ui.label(act, 20f, act.getString(title), ui.pal.mid), LayoutParams(MATCH, WRAP))
+            valueRow.addView(value, lp(0, WRAP, 1f))
+            box.addView(valueRow, lp(MATCH, WRAP, top = 5f))
+            box.addView(sub, lp(MATCH, WRAP, top = 5f))
+            // A date may need a second line in the wider fonts.
+            sub.isSingleLine = false
+            sub.maxLines = 2
+            ui.pressable(box)
+        }
+
+        fun show(v: String, s: String, onTap: (() -> Unit)?) {
+            value.text = v
+            sub.text = s
+            fit()
+            box.setOnClickListener(if (onTap == null) null else View.OnClickListener { onTap() })
+            box.isClickable = onTap != null
+        }
+
+        /** A long name, such as a holiday's, gets smaller letters before it is cut off. */
+        private fun fit() {
+            if (value.width == 0) {
+                value.post { if (value.width > 0) fit() }
+                return
+            }
+            val paint = TextPaint(value.paint)
+            var size = 28f
+            while (size > 20f) {
+                paint.textSize = value.textSize * size / shownSize
+                if (paint.measureText(value.text.toString()) <= value.width) break
+                size -= 1f
+            }
+            if (size == shownSize) return
+            value.setTextSize(TypedValue.COMPLEX_UNIT_PX, value.textSize * size / shownSize)
+            shownSize = size
+        }
+
+        private var shownSize = 28f
+
+        fun off(onTap: () -> Unit) = show(act.getString(R.string.off), act.getString(R.string.tap_to_turn_on), onTap)
+    }
+
+    private fun pair(a: Tile, b: Tile?): LinearLayout {
+        val r = LinearLayout(act)
+        r.gravity = Gravity.CENTER_VERTICAL
+        a.box.setPadding(0, ui.px(10f), ui.px(14f), ui.px(10f))
+        r.addView(a.box, LayoutParams(0, WRAP, 1f))
+        if (b != null) {
+            b.box.setPadding(ui.px(14f), ui.px(10f), 0, ui.px(10f))
+            // A fixed height: a plain view told to "match" would stretch the whole row down the screen.
+            r.addView(rule(act, ui.pal.line), LayoutParams(ui.px(1f), ui.px(98f)))
+            r.addView(b.box, LayoutParams(0, WRAP, 1f))
+        }
+        return r
+    }
+
+
+    /** Today's weather comes first: when both do not fit, tomorrow keeps its picture and temperature but not its word. */
+    private fun fitWeather(short: String) {
+        val box = weatherBox ?: return
+        if (box.width == 0) {
+            box.post { if (box.width > 0) fitWeather(short) }
+            return
+        }
+        fun wide(t: TextView) = t.paint.measureText(t.text.toString())
+        val icons = skyIcon.measuredWidth + if (compactWeather) 0 else nextIcon.measuredWidth
+        val need = icons + maxOf(wide(skyText), if (compactWeather) 0f else wide(skySub)) + wide(nextText) + ui.px(if (compactWeather) 18f else 30f)
+        if (need > box.width - box.paddingLeft - box.paddingRight) nextText.text = short
+        // A long word in a wide font can still be too much: today's line then gets a little smaller instead of cut.
+        skyText.setTextSize(TypedValue.COMPLEX_UNIT_PX, skySize)
+        val next = if (compactWeather) wide(nextText) else maxOf(wide(tomorrowLabel), nextIcon.measuredWidth + ui.px(8f) + wide(nextText))
+        val room = box.width - box.paddingLeft - box.paddingRight - skyIcon.measuredWidth - next - ui.px(if (compactWeather) 18f else 22f)
+        // Measured at each step, because letters snap to whole pixels and do not shrink evenly.
+        var size = skySize
+        while (Math.ceil(wide(skyText).toDouble()) + 1 > room && size > skySize * .6f) {
+            size *= .96f
+            skyText.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+        }
+    }
+
+
+    private fun weatherRow(): View {
+        val wx = row(if (compactWeather) 40f else 56f)
+        weatherBox = wx
+        wx.addView(skyIcon)
+        if (compactWeather) {
+            wx.addView(skyText, lp(0, WRAP, 1f, left = 8f))
+            wx.addView(nextText, lp(WRAP, WRAP, left = 8f))
+        } else {
+            val now = LinearLayout(act).apply { orientation = VERTICAL }
+            now.addView(skyText, LayoutParams(MATCH, WRAP))
+            now.addView(skySub, lp(MATCH, WRAP, top = 6f))
+            wx.addView(now, lp(0, WRAP, 1f, left = 12f))
+            nextBox.addView(tomorrowLabel, LayoutParams(WRAP, WRAP))
+            val next = row(0f)
+            next.addView(nextIcon)
+            next.addView(nextText, lp(WRAP, WRAP, left = 8f))
+            nextBox.addView(next, lp(WRAP, WRAP, top = 6f))
+            wx.addView(nextBox, lp(WRAP, WRAP, left = 8f))
+        }
+        ui.pressable(wx)
+        wx.setOnClickListener { act.open(PlaceScreen(act)) }
+        return wx
+    }
+
+    // ---- showing
+
+    private fun skyName(code: Int, day: Boolean): String = act.getString(
+        when (Logic.sky(code)) {
+            "clear" -> if (day) R.string.sky_sunny else R.string.sky_clear
+            "partly" -> R.string.sky_partly
+            "fog" -> R.string.sky_fog
+            "drizzle" -> R.string.sky_drizzle
+            "rain" -> R.string.sky_rain
+            "heavy" -> R.string.sky_heavy
+            "sleet" -> R.string.sky_sleet
+            "hail" -> R.string.sky_hail
+            "showers" -> R.string.sky_showers
+            "snow" -> R.string.sky_snow
+            "storm" -> R.string.sky_storm
+            else -> R.string.sky_cloudy
+        },
+    )
+
+    private fun showWeather() {
+        if (!has("weather")) return
+        val w = Weather.cached(act.prefs)
+        val place = act.prefs.text("placeName")
+        if (!Weather.hasPlace(act.prefs) || place == null || w == null) {
+            val waiting = place != null
+            sky(skyIcon, if (waiting) "cloud" else "sun")
+            skyText.text = if (waiting) place else act.getString(R.string.set_place)
+            skySub.text = act.getString(if (waiting) R.string.waiting_weather else R.string.tap_to_choose)
+            nextBox.visibility = GONE
+            if (compactWeather) nextText.text = ""
+            return
+        }
+        val icon = Logic.skyIcon(Logic.sky(w.code), w.day, w.temp)
+        sky(skyIcon, icon)
+        skyIcon.contentDescription = skyName(w.code, w.day)
+        skyText.text = act.getString(R.string.temp_sky, w.temp, skyName(w.code, w.day))
+        skySub.text = act.getString(R.string.feels, place, w.feels)
+        if (compactWeather) {
+            nextText.text = act.getString(R.string.tomorrow_sky, w.tomorrowTemp, skyName(w.tomorrowCode, true))
+            fitWeather(act.getString(R.string.tomorrow_temp, w.tomorrowTemp))
+            return
+        }
+        val nextIconName = Logic.skyIcon(Logic.sky(w.tomorrowCode), true, w.tomorrowTemp)
+        sky(nextIcon, nextIconName)
+        nextText.text = act.getString(R.string.temp_sky, w.tomorrowTemp, skyName(w.tomorrowCode, true))
+        nextIcon.contentDescription = skyName(w.tomorrowCode, true)
+        nextBox.visibility = VISIBLE
+        fitWeather(act.getString(R.string.temp_only, w.tomorrowTemp))
+    }
+
+    /** "Today", "Tomorrow" or "Sat 26", with the time for events that have one. */
+    /** "Today", "Tomorrow" or the date; with [full] the date is there for today and tomorrow too. */
+    private fun whenText(time: Long, allDay: Boolean, full: Boolean = false): String {
+        val days = Math.round((Blocks.startOfDay(time) - Blocks.startOfDay()) / 86_400_000.0).toInt()
+        // Hard spaces keep the date in one piece when a wide font needs a second line.
+        val date = SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date(time)).replace(' ', '\u00A0')
+        val near = when (days) {
+            0 -> act.getString(R.string.today)
+            1 -> act.getString(R.string.tomorrow)
+            else -> null
+        }
+        val day = if (near == null) date else if (full) "$near, $date" else near
+        if (allDay) return day
+        return day + ", " + SimpleDateFormat(if (act.prefs.clock24) "H:mm" else "h:mm a", Locale.getDefault()).format(Date(time)).replace(' ', '\u00A0')
+    }
+
+    private fun openCalendar(time: Long) {
+        val uri = CalendarContract.CONTENT_URI.buildUpon().appendPath("time")
+        ContentUris.appendId(uri, time)
+        act.start(Intent(Intent.ACTION_VIEW, uri.build()))
+    }
+
+    private fun app(pkg: String) = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg)
+
+    /** The phone's own screen-time page (Digital Wellbeing, or the maker's version of it). */
+    private fun openScreenTime() {
+        act.startFirst(
+            listOf(
+                Intent().setComponent(ComponentName("com.google.android.apps.wellbeing", "com.google.android.apps.wellbeing.settings.TopLevelSettingsActivity")),
+                app("com.google.android.apps.wellbeing"),
+                app("com.samsung.android.forest"),
+                Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS),
+            ),
+        )
+    }
+
+    /** Steps are counted by the phone's own sensor, so there is no single app behind them: open a health app if there is one. */
+    private fun openSteps() {
+        act.startFirst(
+            listOf(
+                app("com.google.android.apps.fitness"),
+                app("com.sec.android.app.shealth"),
+                app("com.fitbit.FitbitMobile"),
+                app("com.google.android.apps.healthdata"),
+                Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"),
+            ),
+        )
+    }
+
+    private fun showData(d: HomeData) {
+        val askCalendar = { act.ask(Manifest.permission.READ_CALENDAR) }
+        if (!d.calendarAllowed) {
+            event.off(askCalendar)
+            holiday.off(askCalendar)
+        } else {
+            val title = d.eventTitle
+            if (title == null) event.show(act.getString(R.string.nothing), act.getString(R.string.next_30_days), null)
+            else event.show(title, whenText(d.eventTime, d.eventAllDay)) { openCalendar(d.eventTime) }
+            val h = d.holidayTitle
+            if (h == null) holiday.show(act.getString(R.string.none_found), act.getString(R.string.add_holiday_calendar), null)
+            else holiday.show(h, whenText(d.holidayTime, true, full = true)) { openCalendar(d.holidayTime) }
+        }
+        if (!d.usageAllowed) {
+            bars.visibility = GONE
+            screen.off { act.start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+        } else {
+            bars.visibility = VISIBLE
+            bars.values = d.screenDays
+            val past = d.screenDays.take(6).filter { it > 0 }
+            val avg = if (past.isEmpty()) 0 else past.sum() / past.size
+            val today = d.screenDays[6]
+            val note = when {
+                avg == 0 -> act.getString(R.string.average, Logic.duration(avg))
+                today * 10 < avg * 9 -> act.getString(R.string.less_than_usual)
+                today * 10 > avg * 11 -> act.getString(R.string.more_than_usual)
+                else -> act.getString(R.string.about_usual)
+            }
+            screen.show(Logic.duration(today), note) { openScreenTime() }
+        }
+
+        showInfo(d)
+        if (has("month")) {
+            month.holidays = d.holidayDays
+            monthNote.text = if (d.holidayDays.isEmpty()) "" else resources.getQuantityString(R.plurals.holidays_count, d.holidayDays.size, d.holidayDays.size)
+        }
+        if (has("upcoming")) {
+            upcoming.removeAllViews()
+            upcoming.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
+            fun line(left: String, right: String, onTap: (() -> Unit)?) {
+                val r = row(46f)
+                r.addView(ui.label(act, 28f, left), lp(0, WRAP, 1f))
+                r.addView(ui.label(act, 20f, right, ui.pal.mid), lp(WRAP, WRAP, left = 10f))
+                if (onTap != null) {
+                    ui.pressable(r)
+                    r.setOnClickListener { onTap() }
+                }
+                upcoming.addView(r, LayoutParams(MATCH, WRAP))
+                upcoming.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
+            }
+            when {
+                !d.calendarAllowed -> line(act.getString(R.string.calendar_off), "", askCalendar)
+                d.upcoming.isEmpty() -> line(act.getString(R.string.nothing_soon), act.getString(R.string.next_30_days), null)
+                // The same holiday can sit in two calendars; show it once.
+                else -> for (u in d.upcoming.distinctBy { it.title + "|" + Blocks.startOfDay(it.time) }.take(2)) line(u.title, whenText(u.time, u.allDay)) { openCalendar(u.time) }
+            }
+        }
+    }
+
+    private fun showFocus() {
+        val n = act.prefs.focusApps.size
+        val on = act.prefs.focusOn
+        focus.show(
+            act.getString(if (on) R.string.on else R.string.off),
+            if (n == 0) act.getString(R.string.focus_choose) else resources.getQuantityString(if (on) R.plurals.focus_paused else R.plurals.focus_picked, n, n),
+        ) { if (n == 0) act.open(FocusScreen(act)) else act.setFocus(!on) }
+    }
+
+    /** Focus was switched on or off, or its apps changed. */
+    fun onFocus() {
+        showFocus()
+        onApps()
+    }
+
+    private fun showSteps(count: Int?) {
+        val ask = { act.ask(Manifest.permission.ACTIVITY_RECOGNITION) }
+        when {
+            !Steps.available(act) -> {
+                steps.show(act.getString(R.string.no_sensor), "", null)
+                progress.tenths = 0
+            }
+            !Blocks.stepsAllowed(act) -> {
+                steps.show(act.getString(R.string.off), "", ask)
+                progress.tenths = 0
+            }
+            else -> {
+                val n = count ?: 0
+                steps.show(NumberFormat.getIntegerInstance().format(n), "") { openSteps() }
+                progress.tenths = (n * 10 / STEP_GOAL).coerceIn(0, 10)
+            }
+        }
+    }
+
+    /**
+     * Brings the blocks up to date. Called when the home screen comes into view,
+     * so nothing is read while the phone is in a pocket. Only blocks that are
+     * switched on are read. [force] skips the one-minute pause between reads.
+     */
+    fun refresh(force: Boolean) {
+        if (has("weather")) {
+            showWeather()
+            Weather.follow(act, act.prefs, false) {
+                showWeather()
+                Weather.refresh(act.prefs) { showWeather() }
+            }
+            Weather.refresh(act.prefs) { showWeather() }
+        }
+        showTasks() // a task may have been shared in from another app
+        val now = System.currentTimeMillis()
+        if (!force && now - loadedAt < 60_000) return
+        loadedAt = now
+        val calendar = has("event") || has("holiday") || has("month") || has("upcoming") || has("info")
+        if (calendar || has("screen")) Blocks.load(act, calendar, has("screen")) { showData(it) }
+        if (has("steps")) {
+            if (Steps.available(act) && Blocks.stepsAllowed(act)) Steps.read(act, act.prefs) { showSteps(it) } else showSteps(null)
+        }
+    }
+
+    /** Called once a minute while the home screen is visible. */
+    fun tick() {
+        val now = Calendar.getInstance()
+        clock.set(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), act.prefs.clock24, spokenFormat.format(Date(now.timeInMillis)))
+        val day = now.get(Calendar.DAY_OF_YEAR)
+        if (day != shownDay) {
+            shownDay = day
+            date.text = SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date(now.timeInMillis))
+            if (has("month")) {
+                month.refresh()
+                monthTitle.text = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date(now.timeInMillis))
+            }
+        }
+    }
+
+    /** What the icons on home show now: they are only built again when some of this changes. */
+    private var shownApps: List<Any?>? = null
+
+    override fun onApps() {
+        if (!has("apps")) return
+        val keys = act.prefs.favourites ?: return favourites.removeAllViews()
+        val entries = keys.mapNotNull { act.repo.byKey(it) }
+        act.repo.prepare(entries)
+        val now = listOf<Any?>(act.repo.loaded) + entries.flatMap { listOf(it.key, it.label, it.icon, act.repo.style(it), act.repo.pixels(it), it.app?.let { p -> NotifyService.counts[p] }, act.fade(it)) }
+        if (now == shownApps) return
+        shownApps = now
+        favourites.removeAllViews()
+        val list = layout == "list"
+        val apps = keys.mapNotNull { act.repo.byKey(it) }.take(if (list) 8 else if (layout == "calendar") 4 else MAX_FAVOURITES)
+        if (apps.isEmpty()) {
+            if (act.repo.loaded) favourites.addView(ui.label(act, 22f, act.getString(R.string.home_empty), ui.pal.mid).apply { maxLines = 3 })
+            return
+        }
+        if (!list) grid(apps) else for (e in apps) {
+            val r = row(56f)
+            r.addView(IconView(act, ui, 36f * ui.iconScale).apply { show(act.repo, e) })
+            r.addView(ui.label(act, 36f, e.label), lp(0, WRAP, 1f, left = 16f))
+            badge(e, 22f)?.let { r.addView(it, LayoutParams(ui.px(36f), ui.px(36f))) }
+            bind(r, e)
+            favourites.addView(r, LayoutParams(MATCH, WRAP))
+        }
+    }
+
+    private fun grid(apps: List<AppEntry>) {
+        for (start in apps.indices step 4) {
+            val r = LinearLayout(act)
+            for (i in start until start + 4) {
+                val e = apps.getOrNull(i)
+                if (e == null) {
+                    r.addView(Space(act), LayoutParams(0, 0, 1f))
+                    continue
+                }
+                val cell = LinearLayout(act).apply {
+                    orientation = VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    setPadding(0, ui.px(2f), 0, ui.px(7f))
+                }
+                // The count sits on the icon's top corner; the frame is a little wider so it can hang over the edge.
+                val frame = FrameLayout(act)
+                val over = ui.px(12f)
+                frame.setPadding(over, ui.px(5f), over, 0)
+                frame.addView(IconView(act, ui, 48f * ui.iconScale).apply { show(act.repo, e) })
+                badge(e, 16f)?.let { frame.addView(it, FrameLayout.LayoutParams(ui.px(24f), ui.px(24f), Gravity.TOP or Gravity.END)) }
+                cell.addView(frame, LayoutParams(WRAP, WRAP))
+                val name: TextView = ui.label(act, 20f, e.label)
+                name.gravity = Gravity.CENTER
+                cell.addView(name, lp(MATCH, WRAP, top = 7f))
+                bind(cell, e)
+                r.addView(cell, LayoutParams(0, WRAP, 1f))
+            }
+            favourites.addView(r, LayoutParams(MATCH, WRAP))
+        }
+    }
+
+    /** The inverted number square for an app with waiting notifications, or null when there are none. */
+    private fun badge(e: AppEntry, size: Float): TextView? {
+        val n = e.app?.let { NotifyService.counts[it] } ?: return null
+        val t: TextView = ui.label(act, size, Logic.badgeText(n), ui.pal.ground, bold = true)
+        t.gravity = Gravity.CENTER
+        // A thin edge in the screen colour keeps the number apart from the icon drawing under it.
+        t.background = GradientDrawable().apply {
+            setColor(ui.pal.ink)
+            setStroke(ui.px(2f), ui.pal.ground)
+        }
+        t.contentDescription = resources.getQuantityString(R.plurals.notifications_count, n, n)
+        return t
+    }
+
+    private fun bind(v: View, e: AppEntry) {
+        ui.pressable(v)
+        v.alpha = act.fade(e)
+        v.setOnClickListener { act.launch(e) }
+        v.setOnLongClickListener {
+            act.menu(e)
+            true
+        }
+    }
+
+    /** A weather icon, moving or still as chosen on the weather page. */
+    private fun sky(icon: IconView, name: String) = if (act.prefs.weatherMoves) icon.play(name) else icon.still(name)
+
+    // Swipe up anywhere on the home screen to open all apps.
+    private fun swipe(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = ev.x
+                downY = ev.y
+                swiped = false
+            }
+            MotionEvent.ACTION_MOVE -> if (!swiped && downY - ev.y > ui.px(64f) && abs(ev.x - downX) < downY - ev.y) {
+                swiped = true
+                cancelLongPress()
+                act.open(AllAppsScreen(act))
+                return true
+            }
+        }
+        return false
+    }
+
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = swipe(ev) || super.onInterceptTouchEvent(ev)
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (swipe(event)) return true
+        return super.onTouchEvent(event)
+    }
+
+    companion object {
+        const val MAX_FAVOURITES = 12
+        private const val DOUBLE_TAP = 400L
+        private val HEAD = setOf("clock", "weather", "info")
+    }
+}

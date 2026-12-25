@@ -1,0 +1,21 @@
+# Built files and anything private or made on one computer
+.gradle/
+.kotlin/
+build/
+.idea/
+*.iml
+__pycache__/
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+.env*
+
+# Test screenshots stay on the computer; only the ones in the README are shared
+screens/*
+!screens/home-green.png
+!screens/home-night.png
+!screens/home-calendar.png
+!screens/all-apps.png

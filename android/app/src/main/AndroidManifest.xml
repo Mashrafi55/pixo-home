@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Weather, and Google suggestions if they are switched on. Nothing else in the app uses the network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- For the Wi-Fi icon. Granted without a prompt. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- For the hotspot icon. Granted without a prompt. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Lets one swipe down open Android's own panel (Wi-Fi, data, notifications). Granted without a prompt. -->
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+    <!-- "Uninstall" in an app's menu. Android itself always asks before anything is removed. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- The matching lock screen wallpaper, set only when its button is tapped. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- Optional home blocks. Each is asked for only when its block is tapped. -->
+    <!-- Optional: "use my location" for the weather. Approximate only; the launcher never asks for precise location. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- Lets the launcher see the apps it has to list. No permission is requested. -->
+    <queries>
+        <!-- Android's own top bar, read once to copy the shape of this phone's signal icon. -->
+        <package android:name="com.android.systemui" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Launcher"
+        android:usesCleartextTraffic="false">
+
+        <!-- Stays upright on phones even with auto-rotate on; the layout is made for a tall screen. -->
+        <activity
+            android:name=".HomeActivity"
+            android:clearTaskOnLaunch="true"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:resumeWhilePausing="true"
+            android:screenOrientation="portrait"
+            android:stateNotNeeded="true"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Brings home back after the launcher was updated while the phone was locked. Only Android can send this. -->
+        <receiver
+            android:name=".Updated"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- "Add to Home screen" in a browser or another app: asks, then adds the icon. Android itself opens this. -->
+        <activity
+            android:name=".PinActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Panel">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- "Share" from a notes or reminder app adds the text as a task. No screen of its own. -->
+        <activity
+            android:name=".AddTaskActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/add_to_tasks"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- Counts notifications for the numbers on home icons. Only Android itself can connect to it,
+             and only after notification access is switched on for the launcher in Settings. -->
+        <service
+            android:name=".NotifyService"
+            android:exported="true"
+            android:label="@string/notification_counts"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Optional and off until switched on in Android's settings: double tap on home locks the screen.
+             It asks for no events and no screen content (see xml/lock_service.xml), so it cannot see anything. -->
+        <service
+            android:name=".LockService"
+            android:exported="true"
+            android:label="@string/lock_service"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/lock_service" />
+        </service>
+    </application>
+</manifest>

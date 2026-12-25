@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ground">#C3CCAA</color>
+    <!-- The app logo sits on the dark ("night") colour. -->
+    <color name="logo_ground">#1D211B</color>
+    <color name="ink">#1C2416</color>
+    <style name="Launcher" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">@color/ink</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+    <!-- A small panel over the app that asked. -->
+    <style name="Panel" parent="Launcher">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+</resources>

@@ -1,0 +1,731 @@
+package org.retrolauncher
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.annotation.TargetApi
+import android.app.AppOpsManager
+import android.app.usage.UsageStatsManager
+import android.content.ContentUris
+import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Resources
+import android.database.ContentObserver
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.provider.CalendarContract
+import android.provider.Settings
+import android.telephony.PhoneStateListener
+import android.telephony.SignalStrength
+import android.telephony.SubscriptionManager
+import android.telephony.TelephonyCallback
+import android.telephony.TelephonyDisplayInfo
+import android.telephony.TelephonyManager
+import android.util.Log
+import java.net.URL
+import java.net.URLEncoder
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+import javax.net.ssl.HttpsURLConnection
+import kotlin.concurrent.thread
+import kotlin.math.max
+import kotlin.math.roundToInt
+import org.json.JSONObject
+
+private val main = Handler(Looper.getMainLooper())
+
+// ---------------------------------------------------------------- weather
+
+class WeatherData(
+    val temp: Int,
+    val feels: Int,
+    val code: Int,
+    val day: Boolean,
+    val tomorrowTemp: Int,
+    val tomorrowCode: Int,
+    val at: Long,
+)
+
+class Place(val name: String, val detail: String, val lat: Double, val lon: Double)
+
+/**
+ * Weather from Open-Meteo (no account, no key). There is no background job:
+ * it is fetched only when the home screen is shown and the saved copy is
+ * more than an hour old, so a phone that stays in a pocket makes no requests.
+ */
+object Weather {
+    private const val FRESH_MS = 60 * 60 * 1000L
+    private const val RETRY_MS = 15 * 60 * 1000L
+    private var busy = false
+
+    fun cached(prefs: Prefs): WeatherData? {
+        val p = prefs.text("weather")?.split('|') ?: return null
+        if (p.size != 7) return null
+        return try {
+            WeatherData(p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3] == "1", p[4].toInt(), p[5].toInt(), p[6].toLong())
+        } catch (e: NumberFormatException) {
+            null
+        }
+    }
+
+    fun hasPlace(prefs: Prefs): Boolean = prefs.text("placeLat") != null
+
+    fun setPlace(prefs: Prefs, place: Place) {
+        prefs.put("placeName", place.name)
+        prefs.put("placeLat", place.lat.toString())
+        prefs.put("placeLon", place.lon.toString())
+        prefs.put("weather", null)
+        prefs.put("weatherTried", 0L)
+    }
+
+    /**
+     * With "use my location" on: checks where the phone is, at most once an hour, and moves the
+     * weather place if it has changed. [force] checks now and always answers; [fail] is called
+     * when the phone could not say where it is.
+     */
+    fun follow(ctx: Context, prefs: Prefs, force: Boolean, fail: () -> Unit = {}, done: () -> Unit) {
+        if (prefs.text("placeAuto") != "1" || !Where.allowed(ctx)) return
+        val now = System.currentTimeMillis()
+        if (!force && now - prefs.number("whereTried") < FRESH_MS) return
+        prefs.put("whereTried", now)
+        val app = ctx.applicationContext
+        Where.find(app) { loc ->
+            if (loc == null) {
+                fail()
+                return@find
+            }
+            val lat = Logic.roundCoord(loc.latitude)
+            val lon = Logic.roundCoord(loc.longitude)
+            if (!force && lat.toString() == prefs.text("placeLat") && lon.toString() == prefs.text("placeLon")) return@find
+            Where.name(app, lat, lon) { name ->
+                setPlace(prefs, Place(name ?: app.getString(R.string.my_location), "", lat, lon))
+                done()
+            }
+        }
+    }
+
+    /** Fetches if needed, then calls [done] on the main thread when new data was saved. */
+    fun refresh(prefs: Prefs, done: () -> Unit) {
+        val lat = prefs.text("placeLat") ?: return
+        val lon = prefs.text("placeLon") ?: return
+        val now = System.currentTimeMillis()
+        val age = now - (cached(prefs)?.at ?: 0)
+        if (busy || age < FRESH_MS || now - prefs.number("weatherTried") < RETRY_MS) return
+        busy = true
+        prefs.put("weatherTried", now)
+        Thread({
+            val data = try {
+                val j = JSONObject(
+                    get(
+                        "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
+                            "&current=temperature_2m,apparent_temperature,weather_code,is_day" +
+                            "&daily=weather_code,temperature_2m_max&timezone=auto&forecast_days=2",
+                    ),
+                )
+                val c = j.getJSONObject("current")
+                val d = j.getJSONObject("daily")
+                WeatherData(
+                    Math.round(c.getDouble("temperature_2m")).toInt(),
+                    Math.round(c.getDouble("apparent_temperature")).toInt(),
+                    c.getInt("weather_code"),
+                    c.getInt("is_day") == 1,
+                    Math.round(d.getJSONArray("temperature_2m_max").getDouble(1)).toInt(),
+                    d.getJSONArray("weather_code").getInt(1),
+                    System.currentTimeMillis(),
+                )
+            } catch (e: Exception) {
+                null
+            }
+            main.post {
+                busy = false
+                if (data != null) {
+                    prefs.put("weather", listOf(data.temp, data.feels, data.code, if (data.day) 1 else 0, data.tomorrowTemp, data.tomorrowCode, data.at).joinToString("|"))
+                    done()
+                }
+            }
+        }, "weather").start()
+    }
+
+    /** Looks up places by name. [done] gets null when the lookup failed. */
+    fun search(name: String, done: (List<Place>?) -> Unit) {
+        Thread({
+            val found = try {
+                val j = JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name=" + URLEncoder.encode(name, "UTF-8")))
+                val a = j.optJSONArray("results")
+                val out = ArrayList<Place>()
+                if (a != null) for (i in 0 until a.length()) {
+                    val o = a.getJSONObject(i)
+                    val detail = listOf(o.optString("admin1"), o.optString("country")).filter { it.isNotEmpty() }.joinToString(", ")
+                    out.add(Place(o.getString("name"), detail, o.getDouble("latitude"), o.getDouble("longitude")))
+                }
+                out
+            } catch (e: Exception) {
+                null
+            }
+            main.post { done(found) }
+        }, "places").start()
+    }
+
+    /** HTTPS only, short timeouts, and a size limit so a bad reply cannot fill memory. */
+    fun get(url: String, wait: Int = 8000): String {
+        val c = URL(url).openConnection() as HttpsURLConnection
+        try {
+            c.connectTimeout = wait
+            c.readTimeout = wait
+            c.instanceFollowRedirects = false
+            c.setRequestProperty("Accept", "application/json")
+            if (c.responseCode != 200) throw java.io.IOException("HTTP " + c.responseCode)
+            val bytes = c.inputStream.use { input ->
+                val buf = java.io.ByteArrayOutputStream()
+                val chunk = ByteArray(4096)
+                while (true) {
+                    val n = input.read(chunk)
+                    if (n < 0) break
+                    buf.write(chunk, 0, n)
+                    if (buf.size() > 64 * 1024) throw java.io.IOException("reply too large")
+                }
+                buf.toByteArray()
+            }
+            return String(bytes, Charsets.UTF_8)
+        } finally {
+            c.disconnect()
+        }
+    }
+}
+
+// ---------------------------------------------------------------- home blocks
+
+/** What the info blocks show. A null title with granted permission means "nothing found". */
+class HomeData {
+    var calendarAllowed = false
+    var eventTitle: String? = null
+    var eventTime = 0L
+    var eventAllDay = false
+    var holidayTitle: String? = null
+    var holidayTime = 0L
+    /** Days of this month that are holidays, for the month calendar. */
+    var holidayDays: Set<Int> = emptySet()
+    /** The next few things from the calendar, events and holidays together. */
+    var upcoming: List<Upcoming> = emptyList()
+    var usageAllowed = false
+    /** Minutes per day for the last seven days; the last entry is today. */
+    var screenDays = IntArray(7)
+}
+
+class Upcoming(val title: String, val time: Long, val allDay: Boolean)
+
+object Blocks {
+    private const val DAY = 24 * 60 * 60 * 1000L
+
+    fun calendarAllowed(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+
+    fun stepsAllowed(ctx: Context) =
+        Build.VERSION.SDK_INT < 29 || ctx.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+
+    @Suppress("DEPRECATION")
+    fun usageAllowed(ctx: Context): Boolean {
+        val ops = ctx.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        val mode = if (Build.VERSION.SDK_INT >= 29) ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName)
+        else ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName)
+        return mode == AppOpsManager.MODE_ALLOWED
+    }
+
+    /** Reads the calendar and screen time (only the ones asked for) on a background thread, then calls [done] on the main thread. */
+    fun load(ctx: Context, calendar: Boolean, screen: Boolean, done: (HomeData) -> Unit) {
+        val app = ctx.applicationContext
+        Thread({
+            val d = HomeData()
+            try {
+                d.calendarAllowed = calendarAllowed(app)
+                if (d.calendarAllowed && calendar) calendar(app, d)
+            } catch (e: RuntimeException) {
+                // A broken calendar provider must not break the home screen.
+                Log.w("RetroLauncher", "calendar", e)
+            }
+            try {
+                d.usageAllowed = usageAllowed(app)
+                if (d.usageAllowed && screen) screenTime(app, d)
+            } catch (e: RuntimeException) {
+                Log.w("RetroLauncher", "screen time", e)
+            }
+            main.post { done(d) }
+        }, "blocks").start()
+    }
+
+    /** Midnight today, local time. */
+    fun startOfDay(now: Long = System.currentTimeMillis()): Long = Calendar.getInstance().apply {
+        timeInMillis = now
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+    private fun calendar(ctx: Context, d: HomeData) {
+        val now = System.currentTimeMillis()
+        val today = startOfDay(now)
+        val month = Calendar.getInstance().apply {
+            timeInMillis = today
+            set(Calendar.DAY_OF_MONTH, 1)
+        }
+        val monthStart = month.timeInMillis
+        month.add(Calendar.MONTH, 1)
+        val monthEnd = month.timeInMillis
+        val b: Uri.Builder = CalendarContract.Instances.CONTENT_URI.buildUpon()
+        ContentUris.appendId(b, monthStart)
+        ContentUris.appendId(b, today + 60 * DAY)
+        val cols = arrayOf(
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.ALL_DAY,
+            CalendarContract.Instances.CALENDAR_DISPLAY_NAME,
+        )
+        val days = HashSet<Int>()
+        val upcoming = ArrayList<Upcoming>()
+        val day = Calendar.getInstance()
+        ctx.contentResolver.query(b.build(), cols, CalendarContract.Instances.VISIBLE + "=1", null, CalendarContract.Instances.BEGIN + " ASC")?.use { c ->
+            var seen = 0
+            while (c.moveToNext() && seen++ < 500) {
+                val title = c.getString(0)?.trim().orEmpty()
+                if (title.isEmpty()) continue
+                val allDay = c.getInt(2) == 1
+                // All-day events are stored as midnight in UTC; move them to local midnight.
+                val begin = if (allDay) localMidnight(c.getLong(1)) else c.getLong(1)
+                val holiday = c.getString(3).orEmpty().contains("holiday", ignoreCase = true)
+                if (holiday && begin >= monthStart && begin < monthEnd) {
+                    day.timeInMillis = begin
+                    days.add(day.get(Calendar.DAY_OF_MONTH))
+                }
+                val ahead = if (allDay) begin >= today else begin > now
+                if (!ahead) continue
+                if (upcoming.size < 3 && begin < today + 30 * DAY) upcoming.add(Upcoming(title, begin, allDay))
+                if (holiday) {
+                    if (d.holidayTitle == null) {
+                        d.holidayTitle = title
+                        d.holidayTime = begin
+                    }
+                } else if (d.eventTitle == null && begin < today + 30 * DAY) {
+                    d.eventTitle = title
+                    d.eventTime = begin
+                    d.eventAllDay = allDay
+                }
+            }
+        }
+        d.holidayDays = days
+        d.upcoming = upcoming
+    }
+
+    private fun localMidnight(utcMidnight: Long): Long {
+        val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMidnight }
+        return Calendar.getInstance().apply {
+            clear()
+            set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH))
+        }.timeInMillis
+    }
+
+    private fun screenTime(ctx: Context, d: HomeData) {
+        val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val today = startOfDay()
+        val from = today - 6 * DAY
+        val ms = LongArray(7)
+        for (s in usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, from, System.currentTimeMillis())) {
+            if (s.packageName == ctx.packageName || s.totalTimeInForeground <= 0) continue
+            val i = ((startOfDay(s.firstTimeStamp) - from + DAY / 2) / DAY).toInt()
+            if (i in 0..6) ms[i] += s.totalTimeInForeground
+        }
+        d.screenDays = IntArray(7) { (ms[it] / 60000L).toInt() }
+    }
+}
+
+// ---------------------------------------------------------------- steps
+
+/** Reads the phone's step sensor once and lets go of it again; nothing keeps listening. */
+object Steps {
+    fun available(ctx: Context): Boolean =
+        (ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager).getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null
+
+    fun read(ctx: Context, prefs: Prefs, done: (Int) -> Unit) {
+        val sm = ctx.applicationContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                sm.unregisterListener(this)
+                val c = Calendar.getInstance()
+                val day = c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR)
+                val old = prefs.text("steps")?.split('|')?.takeIf { it.size == 4 }?.let {
+                    try {
+                        Logic.StepState(it[0].toInt(), it[1].toLong(), it[2].toLong(), it[3].toLong())
+                    } catch (e: NumberFormatException) {
+                        null
+                    }
+                }
+                val s = Logic.steps(old, day, event.values[0].toLong())
+                prefs.put("steps", "${s.day}|${s.base}|${s.carry}|${s.last}")
+                done(s.today())
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+        }
+        sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+        main.postDelayed({ sm.unregisterListener(listener) }, 5000)
+    }
+}
+
+// ---------------------------------------------------------------- mobile signal
+
+/**
+ * Google's search suggestions, asked for only when switched on. It waits for a short pause in the typing,
+ * so not every letter is sent, and sends the text with the phone's language, but no account and no cookies.
+ * If Google does not answer, there are simply no suggestions; searching still works.
+ */
+class Suggest(private val done: (String, List<String>) -> Unit) {
+    private var latest = ""
+    private val ask = Runnable {
+        val q = latest
+        thread {
+            val list = try {
+                Logic.suggestions(Weather.get("https://suggestqueries.google.com/complete/search?client=firefox&ie=utf-8&oe=utf-8&hl=" + Locale.getDefault().language + "&q=" + URLEncoder.encode(q, "UTF-8"), 4000))
+            } catch (e: Exception) {
+                emptyList()
+            }
+            main.post { if (q == latest) done(q, list) }
+        }
+    }
+
+    fun type(query: String) {
+        latest = query
+        main.removeCallbacks(ask)
+        if (query.length >= 2) main.postDelayed(ask, 250)
+    }
+
+    fun stop() = type("")
+}
+
+/** One SIM as the top strip shows it. [label] is the network name, such as LTE, or empty if not known. */
+class Sim(val subId: Int, var level: Int = 0, var label: String = "", var roaming: Boolean = false)
+
+/** The sign a phone puts on its network icons when they lead to no internet. */
+enum class Mark { NONE, BANG, CROSS }
+
+/**
+ * How this phone draws its own network icons. Phone makers use different designs, and Android gives
+ * no direct answer, so it is read from the pictures inside Android's own top bar. Worked out once.
+ */
+class SignalStyle private constructor(
+    /** Newer Android draws two SIMs as one icon: bars for the data SIM, dots below for the other. */
+    val stacked: Boolean,
+    /** The phone's own shape for levels 0 to 4, or null where plain bars are right. */
+    val art: List<Array<String>>?,
+    /** The same for Wi-Fi, or null where a dot and three arcs are right. */
+    val wifi: List<Array<String>>?,
+    val mark: Mark,
+    /** True if the launcher's strip can look like this phone's own bar. If not, the phone's bar is better left in place. */
+    val known: Boolean,
+) {
+    companion object {
+        private var saved: SignalStyle? = null
+        private const val ROWS = 9
+        private const val SHOT = 144
+
+        /** Makers that keep plain Android's own icons; the rest carry these pictures unused, so they must not be trusted there. */
+        private val PLAIN = setOf("google", "motorola", "sony", "fairphone", "hmd global", "nokia")
+
+        fun of(ctx: Context): SignalStyle = saved ?: read(ctx).also { saved = it }
+
+        private fun read(ctx: Context): SignalStyle {
+            val bar = try {
+                ctx.packageManager.getResourcesForApplication(BAR)
+            } catch (e: PackageManager.NameNotFoundException) {
+                null
+            }
+            if (Build.MANUFACTURER.lowercase(Locale.ROOT) !in PLAIN) {
+                return SignalStyle(false, bar?.let { b -> shapes(b, BAR) { "stat_sys_signal_$it" } }, null, Mark.NONE, false)
+            }
+            // The four round bars of Android 16 and later: the launcher's own bars are the same design.
+            if (bar != null && id(bar, "ic_mobile_4_4_bar", BAR) != 0) {
+                val mark = if (id(bar, "ic_mobile_4_4_bar_error", BAR) != 0) Mark.BANG else Mark.NONE
+                return SignalStyle(Build.VERSION.SDK_INT >= 36, null, null, mark, true)
+            }
+            // Before that: a triangle and a fan. The sign on them is a line drawing whose name tells which one it is.
+            val system = Resources.getSystem()
+            val art = shapes(system, "android") { "ic_signal_cellular_${it}_4_bar" }
+            val mark = when {
+                art == null -> Mark.NONE
+                id(system, "config_signalAttributionPath", "android", "string") != 0 -> Mark.BANG
+                id(system, "config_signalXPath", "android", "string") != 0 -> Mark.CROSS
+                else -> Mark.NONE
+            }
+            return SignalStyle(false, art, art?.let { shapes(system, "android") { "ic_wifi_signal_$it" } }, mark, art != null)
+        }
+
+        private const val BAR = "com.android.systemui"
+
+        @SuppressLint("DiscouragedApi")
+        private fun id(res: Resources, name: String, pkg: String, kind: String = "drawable") = res.getIdentifier(name, kind, pkg)
+
+        /** Draws the phone's five signal pictures and turns them into pixels. Null if any is missing or unreadable. */
+        private fun shapes(res: Resources, pkg: String, name: (Int) -> String): List<Array<String>>? = try {
+            val shots = (0..4).map { level ->
+                val d = id(res, name(level), pkg).takeIf { it != 0 }?.let { res.getDrawable(it, null) }
+                if (d == null || d.intrinsicWidth <= 0) null
+                else {
+                    val b = Bitmap.createBitmap(SHOT, SHOT, Bitmap.Config.ARGB_8888)
+                    val k = SHOT.toFloat() / max(d.intrinsicWidth, d.intrinsicHeight)
+                    d.setBounds(0, 0, (d.intrinsicWidth * k).toInt(), (d.intrinsicHeight * k).toInt())
+                    d.draw(Canvas(b))
+                    IntArray(SHOT * SHOT).also { b.getPixels(it, 0, SHOT, 0, 0, SHOT, SHOT); b.recycle() }
+                }
+            }
+            if (shots.any { it == null }) null else pixels(shots.map { it!! })
+        } catch (e: RuntimeException) {
+            null
+        }
+
+        private fun pixels(shots: List<IntArray>): List<Array<String>>? {
+            // The edges of the full icon, without the empty space around it.
+            val inside = shots[4].indices.filter { shots[4][it] ushr 24 > 127 }
+            if (inside.isEmpty()) return null
+            val left = inside.minOf { it % SHOT }
+            val right = inside.maxOf { it % SHOT } + 1
+            val top = inside.first() / SHOT
+            val bottom = inside.last() / SHOT + 1
+            val w = (ROWS * (right - left) / (bottom - top).toFloat()).roundToInt()
+            if (w !in 5..16) return null
+            val covers = shots.map { px ->
+                FloatArray(w * ROWS) { i ->
+                    val x0 = left + (i % w) * (right - left) / w
+                    val x1 = left + (i % w + 1) * (right - left) / w
+                    val y0 = top + (i / w) * (bottom - top) / ROWS
+                    val y1 = top + (i / w + 1) * (bottom - top) / ROWS
+                    var sum = 0
+                    for (y in y0 until y1) for (x in x0 until x1) sum += px[y * SHOT + x] ushr 24
+                    sum / 255f / ((x1 - x0) * (y1 - y0)).coerceAtLeast(1)
+                }
+            }
+            return covers.map { Logic.signalArt(covers[4], it, w) }.takeIf { Logic.signalReads(it) }
+        }
+    }
+}
+
+/**
+ * Follows the signal of every SIM in the phone. Needs no permission: it only hears bars,
+ * network type and which SIM carries data, never numbers or calls.
+ */
+class SignalWatcher(private val ctx: Context, private val onChange: () -> Unit) {
+    private val tm = ctx.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+    private val stops = ArrayList<() -> Unit>()
+    var sims: List<Sim> = emptyList()
+        private set
+    /** The SIM that mobile data goes through. */
+    var dataSub = SubscriptionManager.INVALID_SUBSCRIPTION_ID
+        private set
+
+    /** The switch for mobile data is off. Stays false if the phone does not tell. */
+    var dataOff = false
+        private set
+
+    private fun readData() = attempt {
+        val sub = SubscriptionManager.getDefaultDataSubscriptionId().takeIf { it >= 0 } ?: dataSub
+        val data = if (sub >= 0) tm?.createForSubscriptionId(sub) else tm
+        dataOff = data != null && sims.isNotEmpty() && !data.isDataEnabled
+    }
+
+    /** Android keeps the switch in its settings, one for each SIM, and tells when one changes. */
+    private fun watchData() = attempt {
+        val seen = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                readData()
+                onChange()
+            }
+        }
+        for (name in listOf("mobile_data") + sims.filter { it.subId >= 0 }.map { "mobile_data" + it.subId }) {
+            ctx.contentResolver.registerContentObserver(Settings.Global.getUriFor(name), false, seen)
+        }
+        stops += { ctx.contentResolver.unregisterContentObserver(seen) }
+    }
+
+    fun start() {
+        stop()
+        val tm = tm
+        sims = if (tm == null) emptyList() else find(tm)
+        dataSub = if (Build.VERSION.SDK_INT >= 30) SubscriptionManager.getActiveDataSubscriptionId() else SubscriptionManager.getDefaultDataSubscriptionId()
+        if (tm != null) {
+            for (sim in sims) attempt { watch(if (sims.size == 1 && sim.subId < 0) tm else tm.createForSubscriptionId(sim.subId), sim) }
+            if (Build.VERSION.SDK_INT >= 31) attempt { stops += Api31.dataSim(tm, ctx) { dataSub = it; readData(); onChange() } }
+        }
+        readData()
+        watchData()
+        onChange()
+    }
+
+    fun stop() {
+        for (s in stops) attempt(s)
+        stops.clear()
+    }
+
+    /** Some phones restrict parts of this; whatever they refuse is left out. */
+    private fun attempt(f: () -> Unit) {
+        try {
+            f()
+        } catch (e: RuntimeException) {
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun find(tm: TelephonyManager): List<Sim> {
+        val sm = ctx.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as? SubscriptionManager
+        if (Build.VERSION.SDK_INT >= 29 && sm != null) {
+            val slots = if (Build.VERSION.SDK_INT >= 30) tm.activeModemCount else tm.phoneCount
+            return (0 until slots).mapNotNull { slot ->
+                val state = tm.getSimState(slot)
+                if (state == TelephonyManager.SIM_STATE_ABSENT || state == TelephonyManager.SIM_STATE_UNKNOWN) null
+                else sm.getSubscriptionIds(slot)?.firstOrNull { it >= 0 }?.let { Sim(it) }
+            }
+        }
+        return if (tm.simState == TelephonyManager.SIM_STATE_READY) listOf(Sim(SubscriptionManager.INVALID_SUBSCRIPTION_ID)) else emptyList()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun watch(tm: TelephonyManager, sim: Sim) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            stops += Api31.sim(tm, ctx, sim, onChange)
+            return
+        }
+        val l = object : PhoneStateListener() {
+            @Deprecated("Deprecated in Java")
+            override fun onSignalStrengthsChanged(signalStrength: SignalStrength) {
+                sim.level = signalStrength.level
+                onChange()
+            }
+        }
+        tm.listen(l, PhoneStateListener.LISTEN_SIGNAL_STRENGTHS)
+        stops += { tm.listen(l, PhoneStateListener.LISTEN_NONE) }
+    }
+
+    @TargetApi(31)
+    private object Api31 {
+        fun sim(tm: TelephonyManager, ctx: Context, sim: Sim, onChange: () -> Unit): () -> Unit {
+            val cb = object : TelephonyCallback(), TelephonyCallback.SignalStrengthsListener, TelephonyCallback.DisplayInfoListener {
+                override fun onSignalStrengthsChanged(signalStrength: SignalStrength) {
+                    sim.level = signalStrength.level
+                    onChange()
+                }
+
+                override fun onDisplayInfoChanged(info: TelephonyDisplayInfo) {
+                    sim.label = Logic.networkLabel(info.networkType, info.overrideNetworkType)
+                    sim.roaming = tm.isNetworkRoaming
+                    onChange()
+                }
+            }
+            tm.registerTelephonyCallback(ctx.mainExecutor, cb)
+            return { tm.unregisterTelephonyCallback(cb) }
+        }
+
+        fun dataSim(tm: TelephonyManager, ctx: Context, onSub: (Int) -> Unit): () -> Unit {
+            val cb = object : TelephonyCallback(), TelephonyCallback.ActiveDataSubscriptionIdListener {
+                override fun onActiveDataSubscriptionIdChanged(subId: Int) = onSub(subId)
+            }
+            tm.registerTelephonyCallback(ctx.mainExecutor, cb)
+            return { tm.unregisterTelephonyCallback(cb) }
+        }
+    }
+}
+
+/**
+ * Where the phone is, for the weather. Uses only the "approximate location" permission,
+ * asks once per check (no tracking in the background), and the position is rounded to
+ * about a kilometre before it is used for anything.
+ */
+object Where {
+    private val main = Handler(Looper.getMainLooper())
+
+    fun allowed(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    /** Calls [done] on the main thread with the position, or null if the phone cannot tell. */
+    @SuppressLint("MissingPermission")
+    fun find(ctx: Context, done: (Location?) -> Unit) {
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        if (lm == null || !allowed(ctx)) return done(null)
+        try {
+            val providers = lm.getProviders(true)
+            // A position the phone already knows costs no battery at all, so use it if it is recent.
+            val last = providers.mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }
+            if (last != null && System.currentTimeMillis() - last.time < 2 * 60 * 60 * 1000L) return done(last)
+            // Otherwise ask each source in turn until one answers: the phone's combined source first,
+            // then mobile network and Wi-Fi, then satellites.
+            val order = listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).filter { it in providers }
+            fun ask(n: Int) {
+                val provider = order.getOrNull(n) ?: return done(last)
+                try {
+                    one(ctx, lm, provider) { if (it != null) done(it) else ask(n + 1) }
+                } catch (e: RuntimeException) {
+                    ask(n + 1)
+                }
+            }
+            ask(0)
+        } catch (e: RuntimeException) {
+            done(null)
+        }
+    }
+
+    /** One answer from one source, or null if it has none within its time limit. */
+    @SuppressLint("MissingPermission")
+    private fun one(ctx: Context, lm: LocationManager, provider: String, done: (Location?) -> Unit) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            lm.getCurrentLocation(provider, null, ctx.mainExecutor) { done(it) }
+            return
+        }
+        var answered = false
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                if (answered) return
+                answered = true
+                done(location)
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+            override fun onProviderEnabled(provider: String) {}
+            override fun onProviderDisabled(provider: String) {}
+        }
+        @Suppress("DEPRECATION")
+        lm.requestSingleUpdate(provider, listener, Looper.getMainLooper())
+        main.postDelayed({
+            if (!answered) {
+                answered = true
+                lm.removeUpdates(listener)
+                done(null)
+            }
+        }, 20_000)
+    }
+
+    /** The name of the area at a position (a neighbourhood or town), from the phone's own place lookup. Null if it has none. */
+    fun name(ctx: Context, lat: Double, lon: Double, done: (String?) -> Unit) {
+        Thread({
+            val name = try {
+                @Suppress("DEPRECATION")
+                val a = if (Geocoder.isPresent()) Geocoder(ctx, Locale.getDefault()).getFromLocation(lat, lon, 1)?.firstOrNull() else null
+                // The most local name that is short enough to fit beside the temperature.
+                val names = listOfNotNull(a?.subLocality, a?.locality, a?.subAdminArea, a?.adminArea).mapNotNull { Logic.oneLine(it, 40) }
+                names.firstOrNull { it.length <= 18 } ?: names.firstOrNull()
+            } catch (e: Exception) {
+                null
+            }
+            main.post { done(name) }
+        }, "place-name").start()
+    }
+}

@@ -1,0 +1,213 @@
+package org.retrolauncher
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.content.res.AssetManager
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.StateListDrawable
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.View
+import android.widget.TextView
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+class Palette(val ground: Int, val ink: Int, val mid: Int, val ghost: Int, val line: Int, val dark: Boolean)
+
+/** [k] scales text so every font fills about the same space. */
+class FontSpec(val file: String, val boldFile: String?, val k: Float, val weight: Int?, val boldWeight: Int?)
+
+val PALETTES: Map<String, Palette> = mapOf(
+    "green" to Palette(0xFFC3CCAA.toInt(), 0xFF1C2416.toInt(), 0xFF4A563E.toInt(), 0x171C2416, 0x3D1C2416, false),
+    "paper" to Palette(0xFFE4E8EA.toInt(), 0xFF14181B.toInt(), 0xFF4E575C.toInt(), 0x1414181B, 0x3814181B, false),
+    "cream" to Palette(0xFFEDD79B.toInt(), 0xFF2B210C.toInt(), 0xFF65501F.toInt(), 0x142B210C, 0x382B210C, false),
+    "pink" to Palette(0xFFF0BAC8.toInt(), 0xFF33101D.toInt(), 0xFF73324A.toInt(), 0x1433101D, 0x3833101D, false),
+    "night" to Palette(0xFF1D211B.toInt(), 0xFFC3CCAA.toInt(), 0xFF8F987C.toInt(), 0x17C3CCAA, 0x42C3CCAA, true),
+)
+
+val FONTS: Map<String, FontSpec> = mapOf(
+    "lcd" to FontSpec("handjet.ttf", null, 1f, 500, 600),
+    "pixel" to FontSpec("jersey15.ttf", null, .9f, null, null),
+    "dot" to FontSpec("dotgothic16.ttf", null, .76f, null, null),
+    "type" to FontSpec("spacemono.ttf", "spacemono_bold.ttf", .62f, null, null),
+)
+
+class Prefs(ctx: Context) {
+    private val sp: SharedPreferences = ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE)
+
+    var colour: String
+        get() = sp.getString("colour", "green") ?: "green"
+        set(v) = sp.edit().putString("colour", v).apply()
+    var font: String
+        get() = sp.getString("font", "lcd") ?: "lcd"
+        set(v) = sp.edit().putString("font", v).apply()
+    var clock24: Boolean
+        get() = sp.getBoolean("clock24", false)
+        set(v) = sp.edit().putBoolean("clock24", v).apply()
+
+    /** How the clock on home is drawn, one of ClockView.DESIGNS. */
+    var clockDesign: String
+        get() = sp.getString("clockDesign", "lcd") ?: "lcd"
+        set(v) = sp.edit().putString("clockDesign", v).apply()
+
+    var layout: String
+        get() = sp.getString("layout", "dashboard") ?: "dashboard"
+        set(v) = sp.edit().putString("layout", v).apply()
+
+    /** Focus: while it is on, the picked apps ask for a code before they open. */
+    var focusOn: Boolean
+        get() = sp.getBoolean("focusOn", false)
+        set(v) = sp.edit().putBoolean("focusOn", v).apply()
+    var focusCode: Boolean
+        get() = sp.getBoolean("focusCode", true)
+        set(v) = sp.edit().putBoolean("focusCode", v).apply()
+    var focusApps: List<String>
+        get() = sp.getString("focusApps", null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
+        set(v) = sp.edit().putString("focusApps", v.joinToString("\n")).apply()
+
+    /** Google's suggestions while typing in the search bar. Off by default: they send what is typed to Google. */
+    var suggest: Boolean
+        get() = sp.getBoolean("suggest", false)
+        set(v) = sp.edit().putBoolean("suggest", v).apply()
+
+    /** The bar at the top: "auto", "pixo" for the launcher's own, or "phone" for the phone's. */
+    var topBar: String
+        get() = sp.getString("topBar", "auto") ?: "auto"
+        set(v) = sp.edit().putString("topBar", v).apply()
+
+    /** The moving weather icons on home. */
+    var weatherMoves: Boolean
+        get() = sp.getBoolean("weatherMoves", true)
+        set(v) = sp.edit().putBoolean("weatherMoves", v).apply()
+
+    /** Icons in the All apps list. Off by default: the list is plain text, and only home has icons. */
+    var listIcons: Boolean
+        get() = sp.getBoolean("listIcons", false)
+        set(v) = sp.edit().putBoolean("listIcons", v).apply()
+
+    fun text(key: String): String? = sp.getString(key, null)
+    fun number(key: String): Long = sp.getLong(key, 0)
+    fun put(key: String, value: String?) = sp.edit().putString(key, value).apply()
+    fun put(key: String, value: Long) = sp.edit().putLong(key, value).apply()
+
+    /** App keys shown on the home screen, in order. Null until the first defaults are chosen. */
+    var favourites: List<String>?
+        get() = sp.getString("favourites", null)?.split('\n')?.filter { it.isNotEmpty() }
+        set(v) = sp.edit().putString("favourites", v?.joinToString("\n")).apply()
+}
+
+/**
+ * Sizes, colours and fonts for one screen size. All sizes in the code are
+ * "design pixels": the design was drawn 390 wide, and [s] scales it to the phone.
+ */
+class Ui(ctx: Context, prefs: Prefs) {
+    val pal: Palette = PALETTES[prefs.colour] ?: PALETTES.getValue("green")
+    val font: FontSpec = FONTS[prefs.font] ?: FONTS.getValue("lcd")
+    val s: Float
+    val widthPx: Int
+    /** The person's own size choice for the top strip and for app icons. */
+    val topScale: Float = Logic.scale(prefs.text("topSize"))
+    val iconScale: Float = Logic.scale(prefs.text("iconSize"))
+    private val textScale: Float
+    val regular: Typeface
+    val bold: Typeface
+    val digits: Typeface
+    val lcdBold: Typeface
+
+    init {
+        val dm = ctx.resources.displayMetrics
+        widthPx = dm.widthPixels
+        s = min(dm.widthPixels / 390f, dm.heightPixels / 760f)
+        // Follow the phone's text size setting, within what the layout can hold.
+        textScale = font.k * ctx.resources.configuration.fontScale.coerceIn(.85f, 1.25f)
+        val am = ctx.assets
+        regular = face(am, font.file, font.weight)
+        bold = if (font.boldFile != null) face(am, font.boldFile, null)
+        else if (font.boldWeight != null) face(am, font.file, font.boldWeight) else regular
+        digits = face(am, "dseg7.ttf", null)
+        lcdBold = face(am, "handjet.ttf", 600)
+    }
+
+    /** Text size in screen pixels for a design size, including the font's own scale. */
+    fun textPx(size: Float): Float = size * s * textScale
+
+    fun px(v: Float): Int = if (v == 0f) 0 else (v * s).roundToInt().coerceAtLeast(1)
+
+    /** Extra side space on wide screens, so the content stays 390 design pixels wide. */
+    val side: Int get() = ((widthPx - 390f * s) / 2f).roundToInt().coerceAtLeast(0)
+
+    fun label(ctx: Context, size: Float, text: CharSequence = "", color: Int = pal.ink, bold: Boolean = false): TextView =
+        TextView(ctx).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, size * s * textScale)
+            typeface = if (bold) this@Ui.bold else regular
+            setTextColor(color)
+            includeFontPadding = false
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            this.text = text
+        }
+
+    /** Gives a row a quiet pressed state. */
+    fun pressable(v: View) {
+        v.background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), ColorDrawable(pal.ghost))
+            addState(intArrayOf(android.R.attr.state_focused), ColorDrawable(pal.ghost))
+        }
+        v.isClickable = true
+        v.isFocusable = true
+    }
+
+    companion object {
+        private val cache = HashMap<String, Typeface>()
+
+        private fun face(am: AssetManager, file: String, weight: Int?): Typeface =
+            cache.getOrPut("$file/$weight") {
+                try {
+                    val b = Typeface.Builder(am, "fonts/$file")
+                    if (weight != null) b.setFontVariationSettings("'wght' $weight")
+                    b.build() ?: Typeface.MONOSPACE
+                } catch (e: RuntimeException) {
+                    Typeface.MONOSPACE
+                }
+            }
+    }
+}
+
+/** The LCD ground: a flat colour with a very faint pixel grid. Drawn once per frame, no bitmaps of screen size. */
+class LcdGround(ui: Ui) : Drawable() {
+    private val ground = ui.pal.ground
+    private val cell = ui.px(3f).coerceAtLeast(2)
+    /** Colour and grid in one tile, so the whole screen is painted once and not twice. */
+    private val full by lazy { tile(ground) }
+    private val lines by lazy { tile(0) }
+
+    private fun tile(under: Int): Paint {
+        val bmp = Bitmap.createBitmap(cell, cell, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(under)
+        val line = Paint().apply { color = 0x09000000 }
+        val t = (cell / 3).coerceAtLeast(1).toFloat()
+        c.drawRect(0f, 0f, cell.toFloat(), t, line)
+        c.drawRect(0f, t, t, cell.toFloat(), line)
+        return Paint().apply { shader = BitmapShader(bmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT) }
+    }
+
+    override fun draw(canvas: Canvas) = canvas.drawPaint(full)
+
+    /** Only the faint grid, for laying over a picture. */
+    fun grid(canvas: Canvas) = canvas.drawPaint(lines)
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.OPAQUE
+}
