@@ -2,13 +2,36 @@
 
 A retro launcher for Android: a calm, minimalist home screen that looks like an old green LCD.
 
-| Home | Night | Calendar layout | All apps |
-|---|---|---|---|
-| ![Home](screens/home-green.png) | ![Night](screens/home-night.png) | ![Calendar](screens/home-calendar.png) | ![All apps](screens/all-apps.png) |
+<table>
+<tr>
+<td align="center"><img src="screens/show/green-hills.png" width="200" alt="Green, Hills, Blocks clock"><br>Green, Hills, Blocks clock</td>
+<td align="center"><img src="screens/show/pink-sea.png" width="200" alt="Pink, Sea, LCD clock"><br>Pink, Sea, LCD clock</td>
+<td align="center"><img src="screens/show/night-city.png" width="200" alt="Night, City, Dots clock"><br>Night, City, Dots clock</td>
+<td align="center"><img src="screens/show/cream-village.png" width="200" alt="Cream, Village, Flip clock"><br>Cream, Village, Flip clock</td>
+</tr>
+<tr>
+<td align="center"><img src="screens/show/paper-mountains.png" width="200" alt="Paper, Mountains, Hands clock"><br>Paper, Mountains, Hands clock</td>
+<td align="center"><img src="screens/show/night-planet.png" width="200" alt="Night, Planet, Calendar layout"><br>Night, Planet, Calendar layout</td>
+<td align="center"><img src="screens/show/green-forest.png" width="200" alt="Green, Forest, List layout"><br>Green, Forest, List layout</td>
+<td align="center"><img src="screens/show/pink-rain.png" width="200" alt="Pink, Rain, Calendar layout"><br>Pink, Rain, Calendar layout</td>
+</tr>
+</table>
 
-- Big digit clock, animated pixel weather, pixel icons made from your own apps
+Five colours, five clocks, four fonts, three layouts and ten pixel wallpapers, in any mix:
+
+<table>
+<tr>
+<td align="center"><img src="screens/show/choose-apps.png" width="200" alt="All apps"><br>All apps</td>
+<td align="center"><img src="screens/show/choose-clock.png" width="200" alt="Five clocks"><br>Five clocks</td>
+<td align="center"><img src="screens/show/choose-icons.png" width="200" alt="Four icon styles"><br>Four icon styles</td>
+<td align="center"><img src="screens/show/choose-wall.png" width="200" alt="Pixel wallpapers"><br>Pixel wallpapers</td>
+</tr>
+</table>
+
+- Big clock, animated pixel weather, pixel icons made from your own apps
 - One search bar for apps and the web
 - Optional blocks: music, notifications, events, holidays, screen time, steps, tasks, month
+- Websites and other shortcuts from "Add to Home screen"
 - Under 1 MB, no ads, no account, no tracking
 - Android 8 and newer
 

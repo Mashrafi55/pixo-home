@@ -13,9 +13,6 @@ keystore.properties
 *.aab
 .env*
 
-# Test screenshots stay on the computer; only the ones in the README are shared
+# Test screenshots stay on the computer; only the README pictures are shared
 screens/*
-!screens/home-green.png
-!screens/home-night.png
-!screens/home-calendar.png
-!screens/all-apps.png
+!screens/show/
