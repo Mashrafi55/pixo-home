@@ -361,4 +361,14 @@ class LogicTest {
         assertEquals(setOf("old") to -1L, s.check(setOf("old"), 22_100)) // replaced by its app: back at once
         assertEquals(emptySet<String>() to 700L, s.check(setOf("blip"), 40_000)) // long gone counts as new
     }
+
+    @Test fun walkingIsMoreThanAFewSteps() {
+        assertEquals(true, Logic.walked(1000, 1100, 60_000))
+        assertEquals(true, Logic.walked(1000, 1025, 5_000))
+        assertEquals(false, Logic.walked(1000, 1005, 5_000))
+        assertEquals(false, Logic.walked(1000, 1100, 3_600_000)) // a hundred steps in an hour is not a walk now
+        assertEquals(true, Logic.walked(1000, 4000, 3_600_000))
+        assertEquals(false, Logic.walked(5000, 3, 60_000)) // a new day
+        assertEquals(4, Icons.reel("walk").size)
+    }
 }

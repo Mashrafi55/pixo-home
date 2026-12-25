@@ -2,6 +2,9 @@ package org.retrolauncher
 
 /** Plain logic with no Android classes, so it can be unit tested on a computer. */
 object Logic {
+    /** Whether [now] steps, [ms] after there were [before], mean that someone has been walking and not only shifting about. */
+    fun walked(before: Int, now: Int, ms: Long): Boolean = now - before >= 10 && (now - before) * 60_000L / maxOf(ms, 60_000L) >= 20
+
     /**
      * Android and some apps post a notification and take it away again within a moment. Showing those would
      * push home down and up again, so a new one counts only after [wait] ms. One that was shown, went away

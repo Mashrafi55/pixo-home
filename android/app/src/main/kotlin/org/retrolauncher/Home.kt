@@ -77,6 +77,9 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     }
     private val screen = Tile(R.string.screen_time)
     private val steps = Tile(R.string.steps)
+    /** Beside the steps: walks after a walk, stands otherwise, and waves a flag when the goal is reached. */
+    private val walker = IconView(act, ui, 26f).apply { visibility = GONE }
+    private var walkerDoes = ""
     private val focus = Tile(R.string.focus)
     private val bars = BarsView(act, ui)
     private val progress = ProgressView(act, ui)
@@ -266,6 +269,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         if (has("event")) event.valueRow.addView(cup, lp(WRAP, WRAP, left = 8f))
         if (has("screen")) screen.valueRow.addView(bars, lp(WRAP, WRAP, left = 8f))
         if (has("steps")) {
+            steps.valueRow.addView(walker, lp(WRAP, WRAP, left = 8f))
             steps.box.removeView(steps.sub)
             steps.box.addView(progress, lp(MATCH, WRAP, top = 9f))
         }
@@ -895,6 +899,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     private fun showSteps(count: Int?) {
         val ask = { act.ask(Manifest.permission.ACTIVITY_RECOGNITION) }
+        walker.visibility = if (count == null) GONE else VISIBLE
         when {
             !Steps.available(act) -> {
                 steps.show(act.getString(R.string.no_sensor), "", null)
@@ -908,6 +913,13 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
                 val n = count ?: 0
                 steps.show(NumberFormat.getIntegerInstance().format(n), "") { openSteps() }
                 progress.tenths = (n * 10 / STEP_GOAL).coerceIn(0, 10)
+                if (count == null) return
+                val walks = Steps.walking(n)
+                val does = if (n >= STEP_GOAL) "goal" else if (walks) "walk" else "stand"
+                if (does != walkerDoes) {
+                    walkerDoes = does
+                    if (does == "stand") walker.set(does, "") else sky(walker, does)
+                }
             }
         }
     }
@@ -941,6 +953,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     fun tick() {
         val now = Calendar.getInstance()
         clock.set(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), act.prefs.clock24, spokenFormat.format(Date(now.timeInMillis)))
+        if (has("steps") && Steps.available(act) && Blocks.stepsAllowed(act)) Steps.read(act, act.prefs) { showSteps(it) }
         val day = now.get(Calendar.DAY_OF_YEAR)
         if (day != shownDay) {
             shownDay = day

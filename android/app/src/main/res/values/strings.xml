@@ -13,7 +13,7 @@
     <string name="suggest">Google suggestions</string>
     <string name="suggest_off">When on, what you type here is sent to Google as you type, to get suggestions.</string>
     <string name="suggest_on">What you type here is sent to Google as you type. Tap to switch it off.</string>
-    <string name="weather_moves">Weather and coffee animation</string>
+    <string name="weather_moves">Small animations</string>
     <string name="web">Web</string>
     <string name="search">Search</string>
     <string name="web_search">Search the web for %s</string>
