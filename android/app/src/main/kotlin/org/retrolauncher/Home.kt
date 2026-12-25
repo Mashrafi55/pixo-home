@@ -60,12 +60,10 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     private val skySize = skyText.textSize
     private val tomorrowLabel = ui.label(act, 20f, act.getString(R.string.tomorrow), ui.pal.mid)
     private var weatherBox: View? = null
-    private val nextBox = LinearLayout(act).apply {
-        orientation = VERTICAL
-        gravity = Gravity.END
-    }
+    private val nextBox = LinearLayout(act).apply { gravity = Gravity.CENTER_VERTICAL }
     private val nextIcon = IconView(act, ui, 24f)
     private val nextText = ui.label(act, if (compactWeather) 20f else 24f, color = if (compactWeather) ui.pal.mid else ui.pal.ink)
+    private val nextSize = nextText.textSize
 
     // Small blocks
     private val event = Tile(R.string.next_event)
@@ -669,29 +667,48 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     }
 
 
-    /** Today's weather comes first: when both do not fit, tomorrow keeps its picture and temperature but not its word. */
-    private fun fitWeather(short: String) {
+    /**
+     * Makes today's and tomorrow's weather fit beside each other. What gives way, in this order: the size of the
+     * letters, a little; the name of the place; and only then the word for tomorrow's weather, which leaves [short].
+     */
+    private fun fitWeather(short: String, feels: String) {
         val box = weatherBox ?: return
         if (box.width == 0) {
-            box.post { if (box.width > 0) fitWeather(short) }
+            box.post { if (box.width > 0) fitWeather(short, feels) }
             return
         }
-        fun wide(t: TextView) = t.paint.measureText(t.text.toString())
-        val icons = skyIcon.measuredWidth + if (compactWeather) 0 else nextIcon.measuredWidth
-        val need = icons + maxOf(wide(skyText), if (compactWeather) 0f else wide(skySub)) + wide(nextText) + ui.px(if (compactWeather) 18f else 30f)
-        if (need > box.width - box.paddingLeft - box.paddingRight) nextText.text = short
-        // A long word in a wide font can still be too much: today's line then gets a little smaller instead of cut.
-        skyText.setTextSize(TypedValue.COMPLEX_UNIT_PX, skySize)
-        val next = if (compactWeather) wide(nextText) else maxOf(wide(tomorrowLabel), nextIcon.measuredWidth + ui.px(8f) + wide(nextText))
-        val room = box.width - box.paddingLeft - box.paddingRight - skyIcon.measuredWidth - next - ui.px(if (compactWeather) 18f else 22f)
-        // Measured at each step, because letters snap to whole pixels and do not shrink evenly.
-        var size = skySize
-        while (Math.ceil(wide(skyText).toDouble()) + 1 > room && size > skySize * .6f) {
-            size *= .96f
-            skyText.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+        // Letters snap to whole pixels and do not shrink evenly, so every size is measured.
+        fun wide(t: TextView) = Math.ceil(t.paint.measureText(t.text.toString()).toDouble()).toInt() + 1
+        fun size(t: TextView, px: Float) = t.setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
+        fun shrink(t: TextView, from: Float, least: Float, fits: () -> Boolean): Boolean {
+            var part = 1f
+            while (true) {
+                size(t, from * part)
+                if (fits()) return true
+                part -= .04f
+                if (part < least) return false
+            }
         }
+        size(skyText, skySize)
+        val inside = box.width - box.paddingLeft - box.paddingRight - skyIcon.measuredWidth
+        if (compactWeather) {
+            val room = inside - ui.px(18f)
+            val fits = { wide(skyText) + wide(nextText) <= room }
+            if (shrink(nextText, nextSize, .84f, fits) || shrink(skyText, skySize, .84f, fits)) return
+            nextText.text = short
+            size(nextText, nextSize)
+            shrink(skyText, skySize, .6f, fits)
+            return
+        }
+        val room = inside - ui.px(12f)
+        shrink(skyText, skySize, .6f) { wide(skyText) + ui.px(10f) + wide(tomorrowLabel) <= room }
+        val fits = { wide(skySub) + ui.px(10f) + nextIcon.measuredWidth + ui.px(8f) + wide(nextText) <= room }
+        if (shrink(nextText, nextSize, .82f, fits)) return
+        skySub.text = feels
+        if (shrink(nextText, nextSize, .75f, fits)) return
+        nextText.text = short
+        size(nextText, nextSize)
     }
-
 
     private fun weatherRow(): View {
         val wx = row(if (compactWeather) 40f else 56f)
@@ -701,16 +718,19 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             wx.addView(skyText, lp(0, WRAP, 1f, left = 8f))
             wx.addView(nextText, lp(WRAP, WRAP, left = 8f))
         } else {
-            val now = LinearLayout(act).apply { orientation = VERTICAL }
-            now.addView(skyText, LayoutParams(MATCH, WRAP))
-            now.addView(skySub, lp(MATCH, WRAP, top = 6f))
-            wx.addView(now, lp(0, WRAP, 1f, left = 12f))
-            nextBox.addView(tomorrowLabel, LayoutParams(WRAP, WRAP))
-            val next = row(0f)
-            next.addView(nextIcon)
-            next.addView(nextText, lp(WRAP, WRAP, left = 8f))
-            nextBox.addView(next, lp(WRAP, WRAP, top = 6f))
-            wx.addView(nextBox, lp(WRAP, WRAP, left = 8f))
+            // Two lines: the sky now and "Tomorrow", then how it feels and what tomorrow brings.
+            val both = LinearLayout(act).apply { orientation = VERTICAL }
+            val top = row(0f)
+            top.addView(skyText, lp(0, WRAP, 1f))
+            top.addView(tomorrowLabel, lp(WRAP, WRAP, left = 10f))
+            both.addView(top, LayoutParams(MATCH, WRAP))
+            nextBox.addView(nextIcon)
+            nextBox.addView(nextText, lp(WRAP, WRAP, left = 8f))
+            val under = row(0f)
+            under.addView(skySub, lp(0, WRAP, 1f))
+            under.addView(nextBox, lp(WRAP, WRAP, left = 10f))
+            both.addView(under, lp(MATCH, WRAP, top = 6f))
+            wx.addView(both, lp(0, WRAP, 1f, left = 12f))
         }
         ui.pressable(wx)
         wx.setOnClickListener { act.open(PlaceScreen(act)) }
@@ -746,6 +766,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             skyText.text = if (waiting) place else act.getString(R.string.set_place)
             skySub.text = act.getString(if (waiting) R.string.waiting_weather else R.string.tap_to_choose)
             nextBox.visibility = GONE
+            tomorrowLabel.visibility = GONE
             if (compactWeather) nextText.text = ""
             return
         }
@@ -756,7 +777,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         skySub.text = act.getString(R.string.feels, place, w.feels)
         if (compactWeather) {
             nextText.text = act.getString(R.string.tomorrow_sky, w.tomorrowTemp, skyName(w.tomorrowCode, true))
-            fitWeather(act.getString(R.string.tomorrow_temp, w.tomorrowTemp))
+            fitWeather(act.getString(R.string.tomorrow_temp, w.tomorrowTemp), "")
             return
         }
         val nextIconName = Logic.skyIcon(Logic.sky(w.tomorrowCode), true, w.tomorrowTemp)
@@ -764,7 +785,8 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         nextText.text = act.getString(R.string.temp_sky, w.tomorrowTemp, skyName(w.tomorrowCode, true))
         nextIcon.contentDescription = skyName(w.tomorrowCode, true)
         nextBox.visibility = VISIBLE
-        fitWeather(act.getString(R.string.temp_only, w.tomorrowTemp))
+        tomorrowLabel.visibility = VISIBLE
+        fitWeather(act.getString(R.string.temp_only, w.tomorrowTemp), act.getString(R.string.feels_only, w.feels))
     }
 
     /** "Today", "Tomorrow" or "Sat 26", with the time for events that have one. */
