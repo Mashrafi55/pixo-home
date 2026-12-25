@@ -805,14 +805,22 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         /** Where every app sits, measured before anything moves. */
         private val places = cells.map { (_, c) -> Rect(0, 0, c.width, c.height).also { favourites.offsetDescendantRectToMyCoords(c, it) } }
 
+        private var rawX = startX
+        private var rawY = startY
+        private val startScroll = scroll.scrollY
+        private val edge = EdgeScroll(scroll, ui.px(56f), { way ->
+            // Only as far as there are apps, not on into the blocks above or below them.
+            val r = Rect(0, 0, favourites.width, favourites.height).also { scroll.offsetDescendantRectToMyCoords(favourites, it) }
+            if (way < 0) r.top < scroll.scrollY else r.bottom > scroll.scrollY + scroll.height
+        }) { follow() }
+
         fun event(ev: MotionEvent): Boolean {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_MOVE -> {
-                    // Kept inside the block, whose sides would cut it off.
-                    val dx = if (from < 0) 0f else (ev.rawX - startX).coerceIn(-places[from].left.toFloat(), (favourites.width - places[from].right).coerceAtLeast(0).toFloat())
-                    val dy = ev.rawY - startY
+                    rawX = ev.rawX
+                    rawY = ev.rawY
                     if (!moving) {
-                        if (from < 0 || cells.size < 2 || hypot(ev.rawX - startX, dy) < ui.px(8f)) return false
+                        if (from < 0 || cells.size < 2 || hypot(rawX - startX, rawY - startY) < ui.px(8f)) return false
                         moving = true
                         act.closeMenu()
                         v.isPressed = false
@@ -822,18 +830,12 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
                         v.z = 1f
                         (v.parent as View).let { if (it !== favourites) it.z = 1f }
                     }
-                    v.translationX = dx
-                    v.translationY = dy
-                    val x = places[from].exactCenterX() + dx
-                    val y = places[from].exactCenterY() + dy
-                    val near = places.indices.minByOrNull { hypot(places[it].exactCenterX() - x, places[it].exactCenterY() - y) } ?: from
-                    if (near != to) {
-                        to = near
-                        makeRoom()
-                    }
+                    follow()
+                    edge.finger(rawY)
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     drag = null
+                    edge.stop()
                     if (!moving) return false
                     if (ev.actionMasked == MotionEvent.ACTION_UP && to != from) {
                         act.prefs.favourites = Logic.reorder(act.prefs.favourites.orEmpty(), cells.map { it.first }, from, to)
@@ -843,6 +845,21 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
                 }
             }
             return moving
+        }
+
+        private fun follow() {
+            // Kept inside the block, whose sides would cut it off.
+            val dx = (rawX - startX).coerceIn(-places[from].left.toFloat(), (favourites.width - places[from].right).coerceAtLeast(0).toFloat())
+            val dy = rawY - startY + scroll.scrollY - startScroll
+            v.translationX = dx
+            v.translationY = dy
+            val x = places[from].exactCenterX() + dx
+            val y = places[from].exactCenterY() + dy
+            val near = places.indices.minByOrNull { hypot(places[it].exactCenterX() - x, places[it].exactCenterY() - y) } ?: from
+            if (near != to) {
+                to = near
+                makeRoom()
+            }
         }
 
         private fun makeRoom() {

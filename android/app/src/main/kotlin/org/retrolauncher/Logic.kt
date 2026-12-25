@@ -442,6 +442,21 @@ object Logic {
 
     fun formatBlocks(list: List<Pair<String, Boolean>>): String = list.joinToString(",") { it.first + ":" + if (it.second) "1" else "0" }
 
+    /**
+     * Switches a block on or off. One that is switched on below the apps, where the unused blocks wait, moves up:
+     * next to the other small ones, or right above the apps. The month and its list are tall, so they stay below.
+     */
+    fun toggleBlock(list: List<Pair<String, Boolean>>, key: String): List<Pair<String, Boolean>> {
+        val at = list.indexOfFirst { it.first == key }
+        if (at < 0) return list
+        val out = list.toMutableList()
+        out[at] = key to !list[at].second
+        val apps = out.indexOfFirst { it.first == "apps" }
+        if (!out[at].second || at < apps || !out[apps].second || key == "month" || key == "upcoming") return out
+        val small = if (key in SMALL) out.subList(0, apps).indexOfLast { it.second && it.first in SMALL } else -1
+        return move(out, at, if (small >= 0) small + 1 else apps)
+    }
+
     fun <T> move(list: List<T>, from: Int, to: Int): List<T> {
         if (from == to || from !in list.indices || to !in list.indices) return list
         val out = list.toMutableList()

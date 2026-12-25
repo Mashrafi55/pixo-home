@@ -229,6 +229,8 @@ class HomeActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        glanced = !sentAway && SystemClock.elapsedRealtime() - stoppedAt < GLANCE_MS
+        sentAway = false
         started = true
         Updated.onTop(this, true)
         val f = IntentFilter().apply {
@@ -288,6 +290,7 @@ class HomeActivity : Activity() {
 
     override fun onStop() {
         started = false
+        stoppedAt = SystemClock.elapsedRealtime()
         // Locking the phone also stops home, but it is still what comes back after unlocking.
         if ((getSystemService(POWER_SERVICE) as PowerManager).isInteractive) Updated.onTop(this, false)
         unregisterReceiver(ticker)
@@ -306,8 +309,23 @@ class HomeActivity : Activity() {
     }
 
     /** The home button was pressed while the launcher was already open: go back to home. */
+    private var stoppedAt = 0L
+    /** Between start and resume: a new intent now means coming back, not Home pressed on a visible home. */
+    private var glanced = false
+    private var sentAway = false
+
+    // Every page or app that Pixo itself opens goes through here; pressing Home there does mean home.
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        sentAway = true
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // Closing the recent apps looks the same as pressing Home. Setup and its pages stay open when the
+        // person was gone only a moment; pressing Home while they can be seen closes them as always.
+        val quick = screen is AllAppsScreen || screen is SearchScreen || screen is PausedScreen
+        if (screen != null && !quick && glanced) return
         if (started && screen == null && menu == null) home.toTop()
         closeMenu()
         parent = null
@@ -754,6 +772,7 @@ class HomeActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        glanced = false
         repo.checkShortcuts()
         inFront = true
         Beat.check(this)
@@ -818,6 +837,8 @@ class HomeActivity : Activity() {
 
     private companion object {
         var reopenSetup = false
+        /** Away for less than this counts as a look at the recent apps. */
+        const val GLANCE_MS = 15_000L
         const val HOTSPOT_CHANGED = "android.net.wifi.WIFI_AP_STATE_CHANGED"
         const val HOTSPOT_ON = 13 // Android's own number for "hotspot is on"
         val BLUETOOTH_SOUND = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_HEARING_AID, 26, 27) // 26 and 27: Bluetooth LE

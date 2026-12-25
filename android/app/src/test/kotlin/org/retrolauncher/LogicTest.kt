@@ -273,6 +273,17 @@ class LogicTest {
         assertEquals(true, Logic.pixelPicture(FloatArray(n * n) { if (it % n < 6) .1f else .9f }, solid, n) != null)
     }
 
+    @Test fun aNewBlockGoesAboveTheApps() {
+        fun on(l: List<Pair<String, Boolean>>) = l.filter { it.second }.map { it.first }
+        var l = Logic.toggleBlock(Logic.presetBlocks("list"), "steps")
+        assertEquals(listOf("clock", "weather", "info", "music", "alerts", "steps", "apps"), on(l))
+        l = Logic.toggleBlock(Logic.toggleBlock(l, "screen"), "month")
+        assertEquals(listOf("clock", "weather", "info", "music", "alerts", "steps", "screen", "apps", "month"), on(l))
+        assertEquals(Logic.BLOCKS.sorted(), l.map { it.first }.sorted())
+        l = Logic.toggleBlock(l, "steps") // off again
+        assertEquals(false, "steps" in on(l))
+    }
+
     @Test fun movingAnAppKeepsTheHiddenOnes() {
         val all = listOf("a", "gone", "b", "c", "extra")
         assertEquals(listOf("c", "gone", "a", "b", "extra"), Logic.reorder(all, listOf("a", "b", "c"), 2, 0))

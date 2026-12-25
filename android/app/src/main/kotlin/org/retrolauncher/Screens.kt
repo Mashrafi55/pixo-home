@@ -397,7 +397,7 @@ class SetupScreen(act: HomeActivity) : Screen(act) {
             act.prefs.suggest = !act.prefs.suggest
             suggest.text = s(if (act.prefs.suggest) R.string.on else R.string.off)
         }
-        setting(s(R.string.edit_home), "") { act.open(EditHomeScreen(act)) { SetupScreen(act) } }
+        setting(s(R.string.edit_home), s(R.string.edit_home_what)) { act.open(EditHomeScreen(act)) { SetupScreen(act) } }
         val open = Logic.parseTasks(act.prefs.text("tasks")).count { !it.done }
         setting(s(R.string.tasks), if (open == 0) "" else s(R.string.tasks_left).format(open)) { act.open(TasksScreen(act)) { SetupScreen(act) } }
         setting(s(R.string.notification_counts), s(if (NotifyService.allowed(act)) R.string.on else R.string.off)) { act.start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }

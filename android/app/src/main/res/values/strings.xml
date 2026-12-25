@@ -193,7 +193,8 @@
     <string name="signal_desc">Mobile signal %d of 4</string>
     <string name="calendar">Calendar</string>
     <string name="edit_home">Edit home</string>
-    <string name="edit_home_note">Drag the handle to move a block. Switch a block off to remove it.</string>
+    <string name="edit_home_what">Move, add, remove</string>
+    <string name="edit_home_note">Hold a block and drag it to move it. Switch a block off to remove it.</string>
     <string name="done">Done</string>
     <string name="arrange_apps">Arrange apps</string>
     <string name="arrange_note">Drag an app to move it. Tap an empty place to add one.</string>
@@ -222,7 +223,7 @@
     <string name="tasks_left">%d left</string>
     <string name="add_task">Add a task</string>
     <string name="tick_task">Mark done: %s</string>
-    <string name="tasks_note">Type to add. Drag the handle to reorder, tick when done. In any notes or reminder app, Share then "Add to tasks" sends a line here.</string>
+    <string name="tasks_note">Type to add, tick when done. Hold and drag to move. In other apps, Share then "Add to tasks" sends a line here.</string>
     <string name="clear_done">Clear ticked tasks</string>
     <string name="add_to_tasks">Add to tasks</string>
     <string name="task_added">Added to tasks</string>

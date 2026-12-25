@@ -59,36 +59,24 @@ internal fun note(act: HomeActivity, ui: Ui, text: Int): TextView = ui.label(act
 class EditHomeScreen(act: HomeActivity) : Screen(act) {
     private var blocks = Logic.parseBlocks(act.prefs.text("blocks"), act.prefs.layout)
     private val rowHeight = ui.px(46f)
-    private var dragging = -1
-    private val list = DragArea(act, { x, _ -> x < ui.px(48f) }) { action, _, y ->
-        val at = (y / rowHeight).toInt().coerceIn(0, blocks.size - 1)
-        when (action) {
-            MotionEvent.ACTION_DOWN -> {
-                dragging = at
-                rebuild()
-            }
-            MotionEvent.ACTION_MOVE -> if (dragging >= 0 && at != dragging) {
-                blocks = Logic.move(blocks, dragging, at)
-                dragging = at
-                save()
-                rebuild()
-            }
-            else -> {
-                dragging = -1
-                rebuild()
-            }
-        }
+    private val list = DragRows(act, ui, rowHeight) { from, to ->
+        blocks = Logic.move(blocks, from, to)
+        if (from != to) save()
+        rebuild()
     }
 
     init {
         addView(header(act, ui, R.string.edit_home), LayoutParams(MATCH, WRAP))
         addView(note(act, ui, R.string.edit_home_note), lp(MATCH, WRAP, top = 8f))
-        // Scrolls on short screens; dragging starts at the grips on the left.
+        // Scrolls on short screens, also by itself while a block is dragged to an edge.
         val scroll = ScrollView(act).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = OVER_SCROLL_NEVER
         }
-        val inside = LinearLayout(act).apply { orientation = VERTICAL }
+        val inside = LinearLayout(act).apply {
+            orientation = VERTICAL
+            clipChildren = false
+        }
         inside.addView(list, LayoutParams(MATCH, WRAP))
         inside.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
         scroll.addView(inside, LayoutParams(MATCH, WRAP))
@@ -136,12 +124,11 @@ class EditHomeScreen(act: HomeActivity) : Screen(act) {
             sw.on = on
             sw.contentDescription = name(key)
             sw.setOnClickListener {
-                blocks = blocks.map { if (it.first == key) key to !it.second else it }
+                blocks = Logic.toggleBlock(blocks, key)
                 save()
                 rebuild()
             }
             r.addView(sw)
-            if (i == dragging) r.setBackgroundColor(ui.pal.ghost)
             val box = LinearLayout(act).apply { orientation = VERTICAL }
             box.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
             box.addView(r, LayoutParams(MATCH, rowHeight - ui.px(1f)))
@@ -439,29 +426,13 @@ class IconsScreen(act: HomeActivity) : Screen(act) {
 class TasksScreen(act: HomeActivity) : Screen(act) {
     private var tasks = Logic.parseTasks(act.prefs.text("tasks"))
     private val rowHeight = ui.px(46f)
-    private var dragging = -1
     private var typed = ""
     private val edit: EditText = input(act.getString(R.string.add_task)) { typed = it }
     private val clear: TextView = ui.label(act, 24f, act.getString(R.string.clear_done))
-    private val list = DragArea(act, { x, _ -> x < ui.px(48f) }) { action, _, y ->
-        if (tasks.isEmpty()) return@DragArea
-        val at = (y / rowHeight).toInt().coerceIn(0, tasks.size - 1)
-        when (action) {
-            MotionEvent.ACTION_DOWN -> {
-                dragging = at
-                rebuild()
-            }
-            MotionEvent.ACTION_MOVE -> if (dragging >= 0 && at != dragging) {
-                tasks = Logic.move(tasks, dragging, at)
-                dragging = at
-                save()
-                rebuild()
-            }
-            else -> {
-                dragging = -1
-                rebuild()
-            }
-        }
+    private val list = DragRows(act, ui, rowHeight) { from, to ->
+        tasks = Logic.move(tasks, from, to)
+        if (from != to) save()
+        rebuild()
     }
 
     init {
@@ -523,7 +494,6 @@ class TasksScreen(act: HomeActivity) : Screen(act) {
                 rebuild()
             }
             r.addView(hit, LayoutParams(ui.px(52f), MATCH))
-            if (i == dragging) r.setBackgroundColor(ui.pal.ghost)
             val line = LinearLayout(act).apply { orientation = VERTICAL }
             line.addView(r, LayoutParams(MATCH, rowHeight - ui.px(1f)))
             line.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
