@@ -1,18 +1,19 @@
 package org.retrolauncher
 
 import android.Manifest
-import android.app.AlarmManager
-import android.content.Context
 import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.content.ComponentName
 import android.content.ContentUris
+import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.provider.CalendarContract
 import android.provider.Settings
-import android.util.TypedValue
 import android.text.TextPaint
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -28,6 +29,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.hypot
 
 private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -117,6 +119,9 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     init {
         act.prefs.text("homeWall")?.let { background = SceneGround(ui, it, SceneGround.HOME) }
         scroll.addView(column, LayoutParams(MATCH, WRAP))
+        // An app being moved may pass over the blocks around it.
+        favourites.clipChildren = false
+        column.clipChildren = false
         addView(scroll, LayoutParams(MATCH, 0, 1f))
         build()
 
@@ -758,7 +763,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     private var shownApps: List<Any?>? = null
 
     override fun onApps() {
-        if (!has("apps")) return
+        if (!has("apps") || drag?.moving == true) return // the drag ends with a fresh list
         val keys = act.prefs.favourites ?: return favourites.removeAllViews()
         val entries = keys.mapNotNull { act.repo.byKey(it) }
         act.repo.prepare(entries)
@@ -766,6 +771,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         if (now == shownApps) return
         shownApps = now
         favourites.removeAllViews()
+        cells.clear()
         val list = layout == "list"
         val apps = keys.mapNotNull { act.repo.byKey(it) }.take(if (list) 8 else if (layout == "calendar") 4 else MAX_FAVOURITES)
         if (apps.isEmpty()) {
@@ -782,9 +788,76 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         }
     }
 
+    // ---- moving an app: hold it, then drag
+
+    /** The apps on home in their order, each with its view. */
+    private val cells = ArrayList<Pair<String, View>>()
+    private var drag: Drag? = null
+    private var touchX = 0f
+    private var touchY = 0f
+
+    /** One held app. It turns into a move as soon as the finger moves; until then its menu is open. */
+    private inner class Drag(private val v: View, private val startX: Float, private val startY: Float) {
+        private val from = cells.indexOfFirst { it.second === v }
+        private var to = from
+        var moving = false
+            private set
+        /** Where every app sits, measured before anything moves. */
+        private val places = cells.map { (_, c) -> Rect(0, 0, c.width, c.height).also { favourites.offsetDescendantRectToMyCoords(c, it) } }
+
+        fun event(ev: MotionEvent): Boolean {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    // Kept inside the block, whose sides would cut it off.
+                    val dx = if (from < 0) 0f else (ev.rawX - startX).coerceIn(-places[from].left.toFloat(), (favourites.width - places[from].right).coerceAtLeast(0).toFloat())
+                    val dy = ev.rawY - startY
+                    if (!moving) {
+                        if (from < 0 || cells.size < 2 || hypot(ev.rawX - startX, dy) < ui.px(8f)) return false
+                        moving = true
+                        act.closeMenu()
+                        v.isPressed = false
+                        if (v.width > favourites.width / 2) v.pivotX = 0f // a row of the list grows away from the edge
+                        v.animate().scaleX(1.12f).scaleY(1.12f).setDuration(100)
+                        // Drawn above the other apps, also above those in the next row.
+                        v.z = 1f
+                        (v.parent as View).let { if (it !== favourites) it.z = 1f }
+                    }
+                    v.translationX = dx
+                    v.translationY = dy
+                    val x = places[from].exactCenterX() + dx
+                    val y = places[from].exactCenterY() + dy
+                    val near = places.indices.minByOrNull { hypot(places[it].exactCenterX() - x, places[it].exactCenterY() - y) } ?: from
+                    if (near != to) {
+                        to = near
+                        makeRoom()
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    drag = null
+                    if (!moving) return false
+                    if (ev.actionMasked == MotionEvent.ACTION_UP && to != from) {
+                        act.prefs.favourites = Logic.reorder(act.prefs.favourites.orEmpty(), cells.map { it.first }, from, to)
+                    }
+                    shownApps = null
+                    onApps()
+                }
+            }
+            return moving
+        }
+
+        private fun makeRoom() {
+            val order = Logic.move(cells.indices.toList(), from, to)
+            for ((place, i) in order.withIndex()) if (i != from) {
+                val dx = places[place].left - places[i].left
+                val dy = places[place].top - places[i].top
+                cells[i].second.animate().translationX(dx.toFloat()).translationY(dy.toFloat()).setDuration(120)
+            }
+        }
+    }
+
     private fun grid(apps: List<AppEntry>) {
         for (start in apps.indices step 4) {
-            val r = LinearLayout(act)
+            val r = LinearLayout(act).apply { clipChildren = false }
             for (i in start until start + 4) {
                 val e = apps.getOrNull(i)
                 if (e == null) {
@@ -827,14 +900,28 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         return t
     }
 
+    @SuppressLint("ClickableViewAccessibility") // it only adds dragging; taps still go through the click listener
     private fun bind(v: View, e: AppEntry) {
         ui.pressable(v)
         v.alpha = act.fade(e)
         v.setOnClickListener { act.launch(e) }
         v.setOnLongClickListener {
             act.menu(e)
+            // From here on the finger belongs to this app: no scrolling, no swipe to All apps, no Android panel.
+            drag = Drag(v, touchX, touchY)
+            v.parent.requestDisallowInterceptTouchEvent(true)
+            act.keepTouch()
             true
         }
+        v.setOnTouchListener { _, ev ->
+            if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+                drag = null
+                touchX = ev.rawX
+                touchY = ev.rawY
+            }
+            drag?.event(ev) ?: false
+        }
+        cells.add(e.key to v)
     }
 
     /** A weather icon, moving or still as chosen on the weather page. */

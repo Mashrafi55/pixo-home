@@ -19,6 +19,7 @@
     <string name="web_search">Search the web for %s</string>
     <string name="search_hint">Type an app name or anything you want to look up. Enter opens the top line.</string>
     <string name="add_home">Add to home</string>
+    <string name="drag_hint">Keep holding and drag to move it.</string>
     <string name="remove_home">Remove from home</string>
     <string name="shortcut_add">Add %1$s to Pixo Home?</string>
     <string name="shortcut_from">A shortcut from %1$s. It goes to All apps; hold it there to put it on home.</string>

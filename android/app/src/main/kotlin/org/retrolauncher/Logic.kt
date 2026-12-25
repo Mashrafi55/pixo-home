@@ -449,6 +449,13 @@ object Logic {
         return out
     }
 
+    /** [shown] are the apps seen on home, a part of [all]. Moves one of them and leaves the others that are not shown in place. */
+    fun reorder(all: List<String>, shown: List<String>, from: Int, to: Int): List<String> {
+        val next = move(shown, from, to).iterator()
+        val seen = shown.toSet()
+        return all.map { if (it in seen && next.hasNext()) next.next() else it }
+    }
+
     /** Where the hour and minute hands point, in degrees from the top. */
     fun clockHands(hour24: Int, minute: Int): Pair<Double, Double> = Pair((hour24 % 12) * 30 + minute * .5, minute * 6.0)
 

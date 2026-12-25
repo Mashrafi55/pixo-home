@@ -397,12 +397,17 @@ class HomeActivity : Activity() {
 
     fun menu(e: AppEntry) {
         closeMenu()
-        menu = AppMenu(this, e).also { root.addView(it, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
+        menu = AppMenu(this, e, screen == null).also { root.addView(it, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
     }
 
     /** Pick how an app's icon is drawn. Back returns to where the app was held. */
     fun iconStyle(e: AppEntry) {
         open(IconStyleScreen(this, e), (screen as? AllAppsScreen)?.place())
+    }
+
+    /** This touch is moving something on home, so it must not open Android's panel. */
+    fun keepTouch() {
+        canPull = false
     }
 
     fun closeMenu() {

@@ -29,6 +29,7 @@ Five colours, five clocks, four fonts, three layouts and ten pixel wallpapers, i
 </table>
 
 - Big clock, animated pixel weather, pixel icons made from your own apps
+- Hold an app on home and drag it to move it
 - One search bar for apps and the web
 - Optional blocks: music, notifications, events, holidays, screen time, steps, tasks, month
 - Websites and other shortcuts from "Add to Home screen"

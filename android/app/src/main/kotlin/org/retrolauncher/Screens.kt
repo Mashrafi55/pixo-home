@@ -355,10 +355,13 @@ class SetupScreen(act: HomeActivity) : Screen(act) {
             act.restyle()
         }
         choice(col, R.string.home_layout, listOf("list" to s(R.string.list), "dashboard" to s(R.string.dashboard), "calendar" to s(R.string.calendar)), act.prefs.layout) {
-            // Picking a layout starts again from that layout's own set of blocks.
-            act.prefs.layout = it
-            act.prefs.put("blocks", null)
-            act.restyle()
+            // Every layout keeps its own blocks, so trying another one loses nothing.
+            if (it != act.prefs.layout) {
+                act.prefs.put("blocks-" + act.prefs.layout, act.prefs.text("blocks"))
+                act.prefs.layout = it
+                act.prefs.put("blocks", act.prefs.text("blocks-$it"))
+                act.restyle()
+            }
         }
         choice(col, R.string.top_bar, listOf("auto" to s(R.string.top_auto), "pixo" to s(R.string.top_pixo), "phone" to s(R.string.top_phone)), act.prefs.topBar) {
             act.prefs.topBar = it
@@ -523,7 +526,7 @@ class PlaceScreen(act: HomeActivity) : Screen(act) {
 
 /** The small menu shown when an app is held. */
 @SuppressLint("ViewConstructor")
-class AppMenu(act: HomeActivity, e: AppEntry) : FrameLayout(act) {
+class AppMenu(act: HomeActivity, e: AppEntry, fromHome: Boolean) : FrameLayout(act) {
     init {
         val ui = act.ui
         setBackgroundColor((ui.pal.ink and 0x00FFFFFF) or 0x66000000)
@@ -540,8 +543,10 @@ class AppMenu(act: HomeActivity, e: AppEntry) : FrameLayout(act) {
         val title = ui.label(act, 32f, e.label, bold = true)
         inner.addView(title, LinearLayout.LayoutParams(MATCH, WRAP))
         val onHome = act.prefs.favourites.orEmpty().contains(e.key)
+        if (fromHome) inner.addView(ui.label(act, 20f, act.getString(R.string.drag_hint), ui.pal.mid), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ui.px(4f) })
+        var items = 0
         fun item(text: Int, sure: Int? = null, action: () -> Unit) {
-            inner.addView(rule(act, ui.pal.line), LinearLayout.LayoutParams(MATCH, ui.px(1f)).apply { topMargin = if (inner.childCount == 1) ui.px(12f) else 0 })
+            inner.addView(rule(act, ui.pal.line), LinearLayout.LayoutParams(MATCH, ui.px(1f)).apply { topMargin = if (items++ == 0) ui.px(12f) else 0 })
             val t = ui.label(act, 28f, act.getString(text))
             t.gravity = Gravity.CENTER_VERTICAL
             ui.pressable(t)

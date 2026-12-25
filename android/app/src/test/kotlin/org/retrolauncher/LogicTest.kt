@@ -273,6 +273,12 @@ class LogicTest {
         assertEquals(true, Logic.pixelPicture(FloatArray(n * n) { if (it % n < 6) .1f else .9f }, solid, n) != null)
     }
 
+    @Test fun movingAnAppKeepsTheHiddenOnes() {
+        val all = listOf("a", "gone", "b", "c", "extra")
+        assertEquals(listOf("c", "gone", "a", "b", "extra"), Logic.reorder(all, listOf("a", "b", "c"), 2, 0))
+        assertEquals(all, Logic.reorder(all, listOf("a", "b", "c"), 1, 1))
+    }
+
     @Test fun shortcutKeysAreSafeToSave() {
         val key = Logic.shortcutKey("com.x", "a b\nc=1#/2")
         assertEquals("com.x/@a+b%0Ac%3D1%23%2F2", key)
