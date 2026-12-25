@@ -15,7 +15,7 @@ object Sky {
 
     fun reel(name: String): List<Array<String>>? {
         if (name !in names) return null
-        return made.getOrPut(name) { List(if (name == "fog") 16 else if (name == "storm" || name == "hail") 12 else if (name in FALLING) 6 else 8) { frame(name, it) } }
+        return made.getOrPut(name) { List(if (name == "cloud") 2 * CLOSE else if (name == "partly" || name == "partlynight") APART else if (name == "fog") 16 else if (name == "storm" || name == "hail") 12 else if (name in FALLING) 6 else 8) { frame(name, it) } }
     }
 
     private val FALLING = setOf("drizzle", "rain", "heavy", "showers", "showersnight", "sleet", "snow")
@@ -53,6 +53,30 @@ object Sky {
                     if (pass == 1) dot(x + i, y + j, ink)
                     else for (b in -1..1) for (a in -1..1) dot(x + i + a, y + j + b, '.')
                 }
+            }
+        }
+    }
+
+    /**
+     * Clouds that cross the whole picture: as one leaves on the right, the next comes in on the left, [every] dots behind it.
+     * They fade in the two outer columns, so they are not chopped off at the edge.
+     */
+    private fun Grid.drift(x: Int, y: Int, every: Int, ink: Char = '#') {
+        val sky = Grid()
+        val first = x % every
+        for (at in listOf(first - every, first)) sky.cloud(at, y, ink)
+        for (at in listOf(first - every, first)) CLOUD.forEachIndexed { j, r ->
+            for (b in -1..1) for (i in r.indices) if (r[i] == '#') for (a in -1..1) dot(at + i + a, y + j + b, '.')
+        }
+        for (j in 0 until N) for (i in 0 until N) {
+            val c = sky.at[j][i]
+            val edge = minOf(i, N - 1 - i)
+            val odd = (i + j) % 2 == 1
+            if (c != '.') at[j][i] = when {
+                edge >= 2 -> c
+                ink == '+' -> if (odd) '+' else '.'
+                edge == 1 -> if (odd) '#' else '+'
+                else -> if (odd) '+' else '.'
             }
         }
     }
@@ -111,11 +135,12 @@ object Sky {
             }
             "partly", "partlynight" -> {
                 g.light(name == "partly", f)
-                g.cloud(SWAY[f], 11)
+                g.drift(1 + f, 11, APART)
             }
             "cloud" -> {
-                g.cloud(5 - SWAY[f], 3, '+')
-                g.cloud(SWAY[f], 10)
+                // The far clouds go half as fast as the near ones.
+                g.drift(4 + f / 2, 3, CLOSE, '+')
+                g.drift(f, 10, CLOSE)
             }
             "fog" -> {
                 // A dim sun or moon sinking into lines of mist. The lines drift slowly, each its own way, with faded ends.
@@ -168,5 +193,8 @@ object Sky {
 
     /** Each line of mist: its height, and where it starts and ends. */
     private val MIST = listOf(Triple(8, 5, 18), Triple(12, 2, 12), Triple(12, 15, 21), Triple(16, 3, 8), Triple(16, 11, 21), Triple(20, 5, 17))
+    /** From one cloud to the next: close together on a cloudy day, with a clear moment between them when it is partly cloudy. */
+    private const val CLOSE = 26
+    private const val APART = 36
     private val SWAY = intArrayOf(0, 1, 2, 3, 4, 3, 2, 1)
 }
