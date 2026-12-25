@@ -576,6 +576,7 @@ class HomeActivity : Activity() {
 
     /** Do not disturb, or else vibrate or silent; battery and data saver; the next alarm. */
     private fun showModes() {
+        Beat.check(this)
         val filter = (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).currentInterruptionFilter
         val ringer = (getSystemService(AUDIO_SERVICE) as AudioManager).ringerMode
         val dnd = filter > NotificationManager.INTERRUPTION_FILTER_ALL
@@ -750,7 +751,7 @@ class HomeActivity : Activity() {
         super.onResume()
         repo.checkShortcuts()
         inFront = true
-        Beat.wake()
+        Beat.check(this)
         LockService.onSwitch = { showBar() }
         showBar()
     }
@@ -770,7 +771,6 @@ class HomeActivity : Activity() {
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                Beat.wake()
                 pullX = ev.x
                 pullY = ev.y
                 canPull = ev.y < stripTop + stripHeight || (screen == null && menu == null && home.atTop)

@@ -141,7 +141,7 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
 
     private fun restart() {
         frame = 0
-        if (visible && reel.size > 1 && motionAllowed(context)) Beat.add(this) else Beat.remove(this)
+        if (visible && reel.size > 1) Beat.add(this) else Beat.remove(this)
     }
 
     fun set(kind: String?, label: String) = setRows(Icons.rows(kind), label)
@@ -211,23 +211,21 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
 
 /**
  * One timer for all small animations, so several pictures change in the same screen update instead of
- * each asking for its own. It rests after 20 seconds without a touch, to spare the battery.
+ * each asking for its own. It runs for as long as one of them is on screen, and stops only in battery
+ * saver or when animations are turned off in Android.
  */
 object Beat {
     private const val STEP_MS = 220L
-    private const val REST_MS = 20_000L
     private val handler = Handler(Looper.getMainLooper())
     private val views = LinkedHashSet<IconView>()
+    /** Views on screen with a timer of their own; told when movement is switched on or off. */
+    val others = LinkedHashSet<() -> Unit>()
     private var n = 0
     private var running = false
-    private var touched = 0L
+    var allowed = true
+        private set
     private val tick = object : Runnable {
         override fun run() {
-            if (SystemClock.uptimeMillis() - touched > REST_MS) {
-                running = false
-                for (v in views) v.rest()
-                return
-            }
             n++
             for (v in views) v.step(n)
             handler.postDelayed(this, STEP_MS)
@@ -236,22 +234,28 @@ object Beat {
 
     fun add(v: IconView) {
         views.add(v)
-        wake()
+        update()
     }
 
     fun remove(v: IconView) {
-        if (views.remove(v) && views.isEmpty()) {
-            handler.removeCallbacks(tick)
-            running = false
-        }
+        if (views.remove(v)) update()
     }
 
-    /** The screen was touched or came into view. */
-    fun wake() {
-        touched = SystemClock.uptimeMillis()
-        if (running || views.isEmpty()) return
-        running = true
-        handler.postDelayed(tick, STEP_MS)
+    /** Home came into view, or battery saver was switched on or off. */
+    fun check(ctx: Context) {
+        val now = motionAllowed(ctx)
+        if (now == allowed) return
+        allowed = now
+        if (!now) for (v in views) v.rest()
+        update()
+        for (o in others.toList()) o()
+    }
+
+    private fun update() {
+        val run = allowed && views.isNotEmpty()
+        if (run == running) return
+        running = run
+        if (run) handler.postDelayed(tick, STEP_MS) else handler.removeCallbacks(tick)
     }
 }
 
@@ -406,12 +410,15 @@ class EqView(ctx: Context, ui: Ui) : View(ctx) {
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
         visible = isVisible
+        if (isVisible) Beat.others.add(onMotion) else Beat.others.remove(onMotion)
         restart()
     }
 
+    private val onMotion: () -> Unit = { restart() }
+
     private fun restart() {
         removeCallbacks(step)
-        if (visible && playing && motionAllowed(context)) postDelayed(step, STEP_MS)
+        if (visible && playing && Beat.allowed) postDelayed(step, STEP_MS)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =

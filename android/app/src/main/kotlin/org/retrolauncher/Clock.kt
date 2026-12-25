@@ -3,9 +3,11 @@ package org.retrolauncher
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.os.Build
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT as MATCH
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT as WRAP
@@ -32,6 +34,7 @@ class ClockView(ctx: Context, private val ui: Ui, size: Float = 84f, private val
     }
     private val lit = Paint(ghost).apply { color = ui.pal.ink }
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ui.pal.ink }
+    private val mid = Paint().apply { color = ui.pal.mid }
     private val ground = Paint().apply { color = ui.pal.ground }
     private val suffixPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = ui.lcdBold
@@ -114,6 +117,60 @@ class ClockView(ctx: Context, private val ui: Ui, size: Float = 84f, private val
         turning?.cancel()
         turned = 1f
         super.onDetachedFromWindow()
+    }
+
+    // ---- the round clock's second hand: one small redraw a second, only while it can be seen
+
+    private var visible = false
+    private val tick = Runnable { second() }
+    private val onMotion: () -> Unit = { second() }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        visible = isVisible
+        if (design != "hands") return
+        if (isVisible) Beat.others.add(onMotion) else Beat.others.remove(onMotion)
+        second()
+    }
+
+    /** Draws the hand where it is now, and comes back when the next second starts. */
+    private fun second() {
+        removeCallbacks(tick)
+        invalidate()
+        if (visible && Beat.allowed) postDelayed(tick, 1000 - System.currentTimeMillis() % 1000)
+    }
+
+    /** The ring and the numbers, which never change: one dot per pixel of the clock, so only a few kilobytes. */
+    private val dial: Bitmap by lazy {
+        val b = Bitmap.createBitmap(DIAL, DIAL, Bitmap.Config.ARGB_8888)
+        val c = DIAL / 2
+        val colour = ui.pal.ink
+        for (y in 0 until DIAL) for (x in 0 until DIAL) {
+            val r = hypot((x - c).toFloat(), (y - c).toFloat())
+            if (r >= c - 1.4f && r < c + .5f) b.setPixel(x, y, colour)
+        }
+        for (n in 1..12) {
+            // Wide numbers at the side sit a little further in, clear of the ring.
+            val (x, y) = at(Math.toRadians(n * 30.0), c - if (n == 10 || n == 11) 7.8 else 6.5)
+            val text = n.toString()
+            // Each number is centred on its place on the ring.
+            val from = (x - (text.length * 4 - 1) / 2.0 + .5).toInt()
+            val top = (y - 2).roundToInt()
+            for ((i, d) in text.withIndex()) SMALL[d - '0'].forEachIndexed { r, row ->
+                row.forEachIndexed { q, p -> if (p == '#') b.setPixel(from + i * 4 + q, top + r, colour) }
+            }
+        }
+        b
+    }
+    private val dialPaint = Paint().apply { isFilterBitmap = false }
+    private val dialPlace = Rect()
+
+    /** The point [r] pixels from the middle of the round clock, [angle] from the top. */
+    private fun at(angle: Double, r: Double) = Pair(DIAL / 2 + r * sin(angle), DIAL / 2 - r * cos(angle))
+
+    init {
+        // A clock that changes once a second never needs a fast screen.
+        if (Build.VERSION.SDK_INT >= 35 && design == "hands") requestedFrameRate = REQUESTED_FRAME_RATE_CATEGORY_LOW
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -234,34 +291,24 @@ class ClockView(ctx: Context, private val ui: Ui, size: Float = 84f, private val
         canvas.restore()
     }
 
-    /** A round clock with all twelve numbers. The short thick hand is the hour, the long thin one the minute. */
+    /** A round clock. The short thick hand is the hour, the long one the minute, and the thin lighter one ticks the seconds. */
     private fun hands(canvas: Canvas) {
         val left = place(canvas, (DIAL * u).toFloat()).toInt()
         val c = DIAL / 2
-        for (y in 0 until DIAL) for (x in 0 until DIAL) {
-            val r = hypot((x - c).toFloat(), (y - c).toFloat())
-            if (r >= c - 1.4f && r < c + .5f) canvas.cell(left, 0, x, y, ink)
-        }
-        fun at(angle: Double, r: Double) = Pair(c + r * sin(angle), c - r * cos(angle))
-        for (n in 1..12) {
-            // Wide numbers at the side sit a little further in, clear of the ring.
-            val (x, y) = at(Math.toRadians(n * 30.0), c - if (n == 10 || n == 11) 7.8 else 6.5)
-            val text = n.toString()
-            // Each number is centred on its place on the ring.
-            val from = (x - (text.length * 4 - 1) / 2.0 + .5).toInt()
-            for ((i, d) in text.withIndex()) canvas.art(left, 0, from + i * 4, (y - 2).roundToInt(), SMALL[d - '0'], ink)
-        }
-        fun hand(angle: Double, length: Double, thick: Int) {
-            var r = 0.0
-            while (r <= length) {
-                val (x, y) = at(angle, r)
-                canvas.cell(left, 0, x.roundToInt() - thick / 2, y.roundToInt() - thick / 2, ink, thick, thick)
+        dialPlace.set(left, 0, left + DIAL * u, DIAL * u)
+        canvas.drawBitmap(dial, null, dialPlace, dialPaint)
+        fun hand(angle: Double, from: Double, to: Double, thick: Int, p: Paint) {
+            var r = from
+            while (r <= to) {
+                val (x, y) = at(Math.toRadians(angle), r)
+                canvas.cell(left, 0, x.roundToInt() - thick / 2, y.roundToInt() - thick / 2, p, thick, thick)
                 r += .5
             }
         }
+        if (Beat.allowed) hand(System.currentTimeMillis() / 1000 % 60 * 6.0, -5.0, 20.0, 1, mid)
         val (h, m) = Logic.clockHands(hour, minute)
-        hand(Math.toRadians(h), 11.0, 3)
-        hand(Math.toRadians(m), 18.0, 1)
+        hand(h, 0.0, 11.0, 3, ink)
+        hand(m, 0.0, 18.0, 1, ink)
         canvas.cell(left, 0, c - 2, c - 1, ink, 5, 3)
         canvas.cell(left, 0, c - 1, c - 2, ink, 3, 5)
     }
