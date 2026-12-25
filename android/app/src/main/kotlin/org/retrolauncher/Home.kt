@@ -62,7 +62,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     private var weatherBox: View? = null
     private val nextBox = LinearLayout(act).apply { gravity = Gravity.CENTER_VERTICAL }
     private val nextIcon = IconView(act, ui, 24f)
-    private val nextText = ui.label(act, if (compactWeather) 20f else 24f, color = if (compactWeather) ui.pal.mid else ui.pal.ink)
+    private val nextText = ui.label(act, if (compactWeather) 20f else 22f, color = if (compactWeather) ui.pal.mid else ui.pal.ink)
     private val nextSize = nextText.textSize
 
     // Small blocks
@@ -729,7 +729,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             val under = row(0f)
             under.addView(skySub, lp(0, WRAP, 1f))
             under.addView(nextBox, lp(WRAP, WRAP, left = 10f))
-            both.addView(under, lp(MATCH, WRAP, top = 6f))
+            both.addView(under, lp(MATCH, WRAP, top = 2f)) // no taller than before: apps under it need the room
             wx.addView(both, lp(0, WRAP, 1f, left = 12f))
         }
         ui.pressable(wx)
