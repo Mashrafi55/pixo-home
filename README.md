@@ -43,6 +43,9 @@ Make it yours:
 ## Features
 
 - Big clock, animated pixel weather, pixel icons made from your own apps
+- Tap the weather for your phone's own weather app; hold it to change the place
+- A small cat beside your steps that wakes up as you walk
+- Every small animation has its own switch in **Setup > Animations**
 - Hold the clock to open **Setup** (it is also in All apps)
 - Hold an app on home and drag it to move it; blocks move the same way in **Setup > Edit home**
 - One search bar for apps and the web
@@ -53,7 +56,7 @@ Make it yours:
 
 ## Install
 
-This is an early **test version**. It was tested on a Pixel 7 and on emulators, not yet on real phones of other brands.
+This is an early **test version**. It was tested on a Pixel 7, a Redmi 15 and emulators, not yet on real phones of other brands.
 
 1. Download **Pixo-Home-Light** (an APK, the Android app file) from [Releases](https://github.com/Mashrafi55/pixo-home/releases) and open it. Android asks once to allow installing from there. If Play Protect says it has not seen the app before, let it scan the app, then install.
 2. Press the Home button and choose **Pixo Home**.
