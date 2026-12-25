@@ -78,6 +78,17 @@ class LockService : AccessibilityService() {
             }
         }
 
+        /** Android's bar turned out to have another height than when [v] was laid over it. */
+        fun resize(v: View, height: Int) {
+            val p = v.layoutParams as? WindowManager.LayoutParams ?: return
+            if (p.height == height) return
+            p.height = height
+            try {
+                (holder?.getSystemService(WINDOW_SERVICE) as? WindowManager)?.updateViewLayout(v, p)
+            } catch (e: RuntimeException) {
+            }
+        }
+
         @SuppressLint("StaticFieldLeak") // cleared by uncover
         private var holder: LockService? = null
 

@@ -159,13 +159,11 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         all.setOnClickListener { act.open(AllAppsScreen(act)) }
         addView(all, LayoutParams(MATCH, WRAP))
 
-        // Holding an empty part of home opens Setup. The blocks sit inside the scroll area, so it listens too.
-        val setup = OnLongClickListener {
+        // Only the clock opens Setup when held: holding the bottom of the screen belongs to the phone (Circle to Search).
+        clock.setOnLongClickListener {
             act.open(SetupScreen(act))
             true
         }
-        setOnLongClickListener(setup)
-        column.setOnLongClickListener(setup)
         // Two quick taps on an empty part lock the phone, if that is switched on.
         var tapped = 0L
         val tap = OnClickListener {
@@ -175,7 +173,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
                 LockService.lock()
             } else tapped = now
         }
-        for (v in listOf(this, column)) {
+        for (v in listOf(this, column, clock)) {
             v.isSoundEffectsEnabled = false
             v.setOnClickListener(tap)
         }

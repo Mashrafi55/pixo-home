@@ -205,6 +205,7 @@ class HomeActivity : Activity() {
             pad(home)
             screen?.let { pad(it) }
             placeStrip()
+            showBar() // now that the height of Android's bar is known
             wi
         }
         placeStrip()
@@ -651,6 +652,7 @@ class HomeActivity : Activity() {
                 it.topMargin = top
                 it.height = stripHeight
                 strip.layoutParams = it
+                if (covering) LockService.resize(coverBox, stripHeight)
             }
         }
     }
@@ -721,7 +723,8 @@ class HomeActivity : Activity() {
         val phones = phonesBar || NotifyService.bubbles
         if (::strip.isInitialized) {
             strip.showNotes(NotifyService.icons)
-            cover(!phonesBar && phones && inFront && hasWindowFocus() && !cornerCutout && LockService.active)
+            // Without the height it would lie over only a part of Android's bar, and both would show.
+            cover(barHeight > 0 && !phonesBar && phones && inFront && hasWindowFocus() && !cornerCutout && LockService.active)
             strip.visibility = if (phones && !covering) View.INVISIBLE else View.VISIBLE
         }
         val decor = window.decorView

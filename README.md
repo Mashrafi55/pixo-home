@@ -43,6 +43,7 @@ Make it yours:
 ## Features
 
 - Big clock, animated pixel weather, pixel icons made from your own apps
+- Hold the clock to open **Setup** (it is also in All apps)
 - Hold an app on home and drag it to move it; blocks move the same way in **Setup > Edit home**
 - One search bar for apps and the web
 - Optional blocks: music and notifications (full version), events, holidays, screen time, steps, tasks, month
