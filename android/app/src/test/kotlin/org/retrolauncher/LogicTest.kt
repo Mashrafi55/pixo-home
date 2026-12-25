@@ -291,6 +291,13 @@ class LogicTest {
         assertEquals(all, Logic.reorder(all, listOf("a", "b", "c"), 1, 1))
     }
 
+    @Test fun theLightEditionLeavesOutWhatNeedsAccess() {
+        val all = Logic.presetBlocks("dashboard")
+        assertEquals(all, Logic.forEdition(all, true))
+        val light = Logic.forEdition(all, false).map { it.first }
+        assertEquals(Logic.BLOCKS - setOf("music", "alerts"), Logic.BLOCKS.filter { it in light })
+    }
+
     @Test fun hugeOrBrokenTextIsHarmless() {
         val junk = listOf("", "\u0000", "\n\n\n", ",,,::", "a".repeat(1_000_000), " \t".repeat(200_000), "\uD83D", "1".repeat(50_000) + "\n" + "0x\n".repeat(50_000))
         for (j in junk) {

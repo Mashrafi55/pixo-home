@@ -273,6 +273,7 @@
     <string name="about_net_text">Weather: the position of your city, rounded to about a kilometre, goes to open-meteo.com. A city you look up goes there too.\nGoogle suggestions, off until you switch them on: what you type in the search bar goes to Google.\nA web search opens in your browser.\nNothing else is sent.</string>
     <string name="about_ask">Permissions</string>
     <string name="about_ask_text">All are optional and can be taken back in Android settings.\nNotification access: notifications, icon numbers and music.\nAccessibility: double tap to lock, and the top bar over chat bubbles. It cannot read the screen.\nCalendar: next event and holidays.\nLocation, approximate only: weather where you are.\nPhysical activity: steps.\nUsage access: screen time.</string>
+    <string name="about_ask_light">All are optional and can be taken back in Android settings.\nCalendar: next event and holidays.\nLocation, approximate only: weather where you are.\nPhysical activity: steps.\nUsage access: screen time.\nThis is the light version. The full version adds notifications, music buttons and double tap to lock.</string>
     <string name="about_licence">Licence</string>
     <string name="about_licence_text">Free software under the GNU General Public License, version 3. It comes without any warranty. The fonts are under the SIL Open Font License.</string>
 </resources>

@@ -418,6 +418,11 @@ object Logic {
     val BLOCKS = listOf("clock", "weather", "info", "music", "month", "upcoming", "event", "holiday", "screen", "steps", "focus", "tasks", "alerts", "apps")
     val SMALL = setOf("event", "holiday", "screen", "steps", "focus")
 
+    /** Blocks that need notification access, which the light edition does not have. */
+    private val NEED_ACCESS = setOf("music", "alerts")
+
+    fun forEdition(list: List<Pair<String, Boolean>>, full: Boolean) = if (full) list else list.filter { it.first !in NEED_ACCESS }
+
     /** The three home layouts are only starting points: which blocks are on, and in what order. */
     fun presetBlocks(layout: String): List<Pair<String, Boolean>> {
         val on = when (layout) {

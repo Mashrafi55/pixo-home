@@ -19,8 +19,8 @@ All are optional, asked for only when you switch on the part that needs them, an
 
 | Permission | Used for |
 |---|---|
-| Notification access | Waiting notifications, numbers on icons, music buttons. Android lets an app with this access see the text of every notification; Pixo Home shows it on your phone and does not save or send it. |
-| Accessibility | Double tap to lock, and keeping the top bar in place over chat bubbles. It is set up so that it cannot read the screen. |
+| Notification access, full version only | Waiting notifications, numbers on icons, music buttons. Android lets an app with this access see the text of every notification; Pixo Home shows it on your phone and does not save or send it. |
+| Accessibility, full version only | Double tap to lock, and keeping the top bar in place over chat bubbles. It is set up so that it cannot read the screen. |
 | Calendar | Next event and holidays |
 | Location, approximate only | Weather where you are |
 | Physical activity | Steps |

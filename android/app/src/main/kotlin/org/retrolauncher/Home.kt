@@ -43,7 +43,7 @@ private const val STEP_GOAL = 8000
 @SuppressLint("ViewConstructor")
 class HomeScreen(act: HomeActivity) : Screen(act) {
     private val layout = act.prefs.layout
-    private val blocks = Logic.parseBlocks(act.prefs.text("blocks"), layout).filter { it.second }.map { it.first }
+    private val blocks = Logic.forEdition(Logic.parseBlocks(act.prefs.text("blocks"), layout), Edition.FULL).filter { it.second }.map { it.first }
     private fun has(block: String) = block in blocks
 
     private val column = LinearLayout(act).apply { orientation = VERTICAL }

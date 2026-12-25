@@ -57,7 +57,7 @@ internal fun note(act: HomeActivity, ui: Ui, text: Int): TextView = ui.label(act
 /** Reorder the home blocks by their handle, and switch each one on or off. */
 @SuppressLint("ViewConstructor")
 class EditHomeScreen(act: HomeActivity) : Screen(act) {
-    private var blocks = Logic.parseBlocks(act.prefs.text("blocks"), act.prefs.layout)
+    private var blocks = Logic.forEdition(Logic.parseBlocks(act.prefs.text("blocks"), act.prefs.layout), Edition.FULL)
     private val rowHeight = ui.px(46f)
     private val list = DragRows(act, ui, rowHeight) { from, to ->
         blocks = Logic.move(blocks, from, to)

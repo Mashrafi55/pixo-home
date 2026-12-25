@@ -45,7 +45,7 @@ Make it yours:
 - Big clock, animated pixel weather, pixel icons made from your own apps
 - Hold an app on home and drag it to move it; blocks move the same way in **Setup > Edit home**
 - One search bar for apps and the web
-- Optional blocks: music, notifications, events, holidays, screen time, steps, tasks, month
+- Optional blocks: music and notifications (full version), events, holidays, screen time, steps, tasks, month
 - Websites and other shortcuts from "Add to Home screen"
 - Under 1 MB, no ads, no account, no tracking
 - Android 8 and newer
@@ -54,14 +54,22 @@ Make it yours:
 
 This is an early **test version**. It was tested on a Pixel 7 and on emulators, not yet on real phones of other brands.
 
-1. Download `Pixo-Home-0.2.0.apk` (the Android app file) from [Releases](https://github.com/Mashrafi55/pixo-home/releases) and open it. Android asks once to allow installing from there, and may warn that it does not know the app. In some countries Google Play Protect may block it.
+1. Download **Pixo-Home-Light** (an APK, the Android app file) from [Releases](https://github.com/Mashrafi55/pixo-home/releases) and open it. Android asks once to allow installing from there. If Play Protect says it has not seen the app before, let it scan the app, then install.
 2. Press the Home button and choose **Pixo Home**.
 
-**"App was denied access" or "Restricted setting"?** Android 13 and newer does this for apps from outside the Play Store. Open the phone's Settings > Apps > Pixo Home, tap the three dots, then **Allow restricted settings**. Only notification access and double tap to lock need this.
+| | Light | Full |
+|---|---|---|
+| Clock, weather, wallpapers, icons, search, calendar, steps, tasks, focus | Yes | Yes |
+| Notifications, icon numbers, music buttons | No | Yes |
+| Double tap to lock | No | Yes |
+
+**Why two?** On some phones Google Play Protect blocks every app from a browser that can ask for notification access or accessibility ("App blocked to protect your device"). The light version has neither. You can install one over the other at any time and keep your set-up.
+
+**"App was denied access" or "Restricted setting"?** Android 13 and newer does this for apps from outside the Play Store. Open the phone's Settings > Apps > Pixo Home, tap the three dots, then **Allow restricted settings**. Only notification access and double tap to lock, both in the full version, need this.
 
 To go back, choose your old launcher in Settings > Apps > Default apps > Home app.
 
-**Is the file real?** Only download it from this page. Its SHA-256 code is in the release notes. The signing certificate's SHA-256 is
+**Is the file real?** Only download it from this page. The SHA-256 codes are in the release notes. The signing certificate's SHA-256 is
 `48b3c8d6ca75e61d94d18f82edbddeed41e4f5d972c691fa040673a21f06b795`
 
 **Found a problem?** Please open an [issue](https://github.com/Mashrafi55/pixo-home/issues) with your phone model and Android version.
@@ -82,9 +90,9 @@ No account, no ads, no tracking. All permissions are optional. [PRIVACY.md](PRIV
 
 ## Build
 
-Needs the Android SDK and JDK 17 or newer. From the `android` folder: `./gradlew assembleDebug`
+Needs the Android SDK and JDK 17 or newer. From the `android` folder: `./gradlew assembleDebug`, which makes both the light and the full version
 
-The tests run with `./gradlew testDebugUnitTest`. The pictures above come from `tools/show.py`, which needs an emulator and ffmpeg, and use made-up data.
+The tests run with `./gradlew test`. The pictures above come from `tools/show.py`, which needs an emulator and ffmpeg, and use made-up data.
 
 ## Fonts
 

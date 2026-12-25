@@ -33,7 +33,7 @@ class AboutScreen(act: HomeActivity) : Screen(act) {
         private val PARTS = listOf(
             R.string.about_data to R.string.about_data_text,
             R.string.about_net to R.string.about_net_text,
-            R.string.about_ask to R.string.about_ask_text,
+            R.string.about_ask to if (Edition.FULL) R.string.about_ask_text else R.string.about_ask_light,
             R.string.about_licence to R.string.about_licence_text,
         )
 
