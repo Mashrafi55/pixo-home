@@ -80,3 +80,9 @@ The tests run with `./gradlew testDebugUnitTest`. The pictures above come from `
 ## Fonts
 
 The fonts are free under the SIL Open Font License; the texts are in [android/licenses](android/licenses).
+
+## Licence
+
+Copyright (C) 2026 the Pixo Home authors.
+
+Pixo Home is free software under the [GNU General Public License, version 3](LICENSE). You may use, study, change and share it; if you share a changed version, you must share its code under the same licence. It comes without any warranty. The fonts keep their own licence, see above.
