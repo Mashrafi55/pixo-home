@@ -362,13 +362,10 @@ class LogicTest {
         assertEquals(emptySet<String>() to 700L, s.check(setOf("blip"), 40_000)) // long gone counts as new
     }
 
-    @Test fun walkingIsMoreThanAFewSteps() {
-        assertEquals(true, Logic.walked(1000, 1100, 60_000))
-        assertEquals(true, Logic.walked(1000, 1025, 5_000))
-        assertEquals(false, Logic.walked(1000, 1005, 5_000))
-        assertEquals(false, Logic.walked(1000, 1100, 3_600_000)) // a hundred steps in an hour is not a walk now
-        assertEquals(true, Logic.walked(1000, 4000, 3_600_000))
-        assertEquals(false, Logic.walked(5000, 3, 60_000)) // a new day
-        assertEquals(4, Icons.reel("walk").size)
+    @Test fun catFollowsTheSteps() {
+        val moods = listOf(0, 1999, 2000, 3999, 4000, 6000, 7999, 8000, 30000).map { Cat.mood(it, 8000) }
+        assertEquals(listOf("catsleep", "catsleep", "catnap", "catnap", "catawake", "catwalk", "catwalk", "cathappy", "cathappy"), moods)
+        assertEquals("catsleep", Cat.mood(-5, 8000))
+        for (name in Cat.NAMES) for (f in Icons.reel(name)) assertEquals(name, setOf(24), f.map { it.length }.toSet() + f.size)
     }
 }

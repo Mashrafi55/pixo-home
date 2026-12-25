@@ -26,7 +26,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
-import android.os.SystemClock
 import android.provider.CalendarContract
 import android.provider.Settings
 import android.telephony.PhoneStateListener
@@ -356,22 +355,6 @@ object Blocks {
 
 /** Reads the phone's step sensor once and lets go of it again; nothing keeps listening. */
 object Steps {
-    private const val WALK_MS = 180_000L
-    private var before = -1
-    private var beforeAt = 0L
-    private var walkUntil = 0L
-
-    /** Steps went up lately. Only known from what was read while home was on screen; kept in memory only. */
-    fun walking(count: Int, now: Long = SystemClock.elapsedRealtime()): Boolean {
-        if (before in 0..count) {
-            if (Logic.walked(before, count, now - beforeAt)) walkUntil = now + WALK_MS
-            else if (now - beforeAt < 20_000) return now < walkUntil // too soon to tell
-        }
-        before = count
-        beforeAt = now
-        return now < walkUntil
-    }
-
     fun available(ctx: Context): Boolean =
         (ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager).getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null
 

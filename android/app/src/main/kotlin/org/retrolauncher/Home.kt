@@ -77,9 +77,9 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     }
     private val screen = Tile(R.string.screen_time)
     private val steps = Tile(R.string.steps)
-    /** Beside the steps: walks after a walk, stands otherwise, and waves a flag when the goal is reached. */
-    private val walker = IconView(act, ui, 26f).apply { visibility = GONE }
-    private var walkerDoes = ""
+    /** Beside the steps: asleep at first, livelier as the steps go up. */
+    private val cat = IconView(act, ui, Math.round(54f * ui.s / 24) * 24 / ui.s).apply { visibility = GONE } // every dot is the same whole number of pixels
+    private var catDoes = ""
     private val focus = Tile(R.string.focus)
     private val bars = BarsView(act, ui)
     private val progress = ProgressView(act, ui)
@@ -269,7 +269,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         if (has("event")) event.valueRow.addView(cup, lp(WRAP, WRAP, left = 8f))
         if (has("screen")) screen.valueRow.addView(bars, lp(WRAP, WRAP, left = 8f))
         if (has("steps")) {
-            steps.valueRow.addView(walker, lp(WRAP, WRAP, left = 8f))
+            steps.beside(cat)
             steps.box.removeView(steps.sub)
             steps.box.addView(progress, lp(MATCH, WRAP, top = 9f))
         }
@@ -609,6 +609,20 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             ui.pressable(box)
         }
 
+        /** Puts [picture] at the right of the title and the value together, so the block does not get taller. */
+        fun beside(picture: View) {
+            val title = box.getChildAt(0)
+            box.removeView(title)
+            box.removeView(valueRow)
+            val words = LinearLayout(act).apply { orientation = VERTICAL }
+            words.addView(title, LayoutParams(MATCH, WRAP))
+            words.addView(valueRow, lp(MATCH, WRAP, top = 5f))
+            val line = LinearLayout(act).apply { gravity = Gravity.BOTTOM }
+            line.addView(words, lp(0, WRAP, 1f).apply { gravity = Gravity.TOP }) // level with the title next door
+            line.addView(picture, lp(WRAP, WRAP, left = 6f))
+            box.addView(line, 0, lp(MATCH, WRAP))
+        }
+
         fun show(v: String, s: String, onTap: (() -> Unit)?) {
             value.text = v
             sub.text = s
@@ -899,7 +913,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     private fun showSteps(count: Int?) {
         val ask = { act.ask(Manifest.permission.ACTIVITY_RECOGNITION) }
-        walker.visibility = if (count == null) GONE else VISIBLE
+        cat.visibility = if (count == null) GONE else VISIBLE
         when {
             !Steps.available(act) -> {
                 steps.show(act.getString(R.string.no_sensor), "", null)
@@ -914,11 +928,10 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
                 steps.show(NumberFormat.getIntegerInstance().format(n), "") { openSteps() }
                 progress.tenths = (n * 10 / STEP_GOAL).coerceIn(0, 10)
                 if (count == null) return
-                val walks = Steps.walking(n)
-                val does = if (n >= STEP_GOAL) "goal" else if (walks) "walk" else "stand"
-                if (does != walkerDoes) {
-                    walkerDoes = does
-                    if (does == "stand") walker.set(does, "") else sky(walker, does)
+                val does = Cat.mood(n, STEP_GOAL)
+                if (does != catDoes) {
+                    catDoes = does
+                    sky(cat, does)
                 }
             }
         }
