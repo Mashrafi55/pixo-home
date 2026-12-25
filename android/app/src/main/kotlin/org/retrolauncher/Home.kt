@@ -841,7 +841,11 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     /** The phone's own page for a new event; Pixo never writes in the calendar itself. */
     private fun addEvent() = act.start(Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI))
 
-    private fun app(pkg: String) = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg)
+    /** Opens an app at its own start screen. Android does not find that from the package name alone, so it comes from the app list. */
+    private fun app(pkg: String): Intent {
+        val start = act.repo.apps.firstOrNull { it.app == pkg && it.user == android.os.Process.myUserHandle() }?.component
+        return Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg).setComponent(start)
+    }
 
     /** The phone's own screen-time page (Digital Wellbeing, or the maker's version of it). */
     private fun openScreenTime() {
