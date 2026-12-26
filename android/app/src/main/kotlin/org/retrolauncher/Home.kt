@@ -119,6 +119,8 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     /** The cassette; its wheels turn while music plays. */
     private val tape = if (eq == null) IconView(act, ui, Math.round(44f * ui.s / 24) * 24 / ui.s).apply { still("tape") } else null
     private var turns = false
+    /** What the music block shows now. */
+    private var heard: List<Any?>? = null
     private val songTitle = ui.label(act, 26f, bold = true)
     private val songArtist = ui.label(act, 20f, color = ui.pal.mid)
     private val playIcon = IconView(act, ui, 24f)
@@ -599,22 +601,28 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     private fun appName(pkg: String?): String = act.repo.apps.firstOrNull { it.app == pkg }?.label ?: ""
 
     private fun showMusic() {
+        val playing = music.playing
+        val there = music.there
+        val title = music.title
+        val player = appName(music.pkg)
+        // Some players say many times a second where the song is. Nothing of that is shown, so home is not laid out again for it.
+        val now = listOf(there, playing, title, music.artist, player, music.access)
+        if (now == heard) return
+        heard = now
         showCat() // it may dance
         if (!has("music")) return
-        val title = music.title
-        musicBox.visibility = if (music.there) VISIBLE else GONE
-        if (music.there) musicRow?.back()
-        songTitle.text = title ?: act.getString(if (music.playing) R.string.music_playing else R.string.music_paused)
-        val player = appName(music.pkg)
+        musicBox.visibility = if (there) VISIBLE else GONE
+        if (there) musicRow?.back()
+        songTitle.text = title ?: act.getString(if (playing) R.string.music_playing else R.string.music_paused)
         songArtist.text = when {
             title != null && (music.artist != null || player.isNotEmpty()) -> music.artist ?: player
             Edition.FULL && !music.access -> act.getString(R.string.music_names)
             else -> act.getString(R.string.music_open)
         }
-        playIcon.set(if (music.playing) "pause" else "play", "")
-        eq?.playing = music.playing
-        if (tape != null && turns != music.playing) {
-            turns = music.playing
+        playIcon.set(if (playing) "pause" else "play", "")
+        eq?.playing = playing
+        if (tape != null && turns != playing) {
+            turns = playing
             if (turns && act.prefs.moves(Moves.MUSIC)) tape.play("tape", loop = true) else tape.still("tape")
         }
     }

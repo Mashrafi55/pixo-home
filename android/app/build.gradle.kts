@@ -37,6 +37,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Only Kotlin's reflection reads these, and it is not used.
+    packaging { resources { excludes += listOf("kotlin/**", "META-INF/*.kotlin_module", "META-INF/*.version", "DebugProbesKt.bin", "kotlin-tooling-metadata.json") } }
+
     // No Google-only metadata block in the APK: keeps builds reproducible.
     dependenciesInfo {
         includeInApk = false

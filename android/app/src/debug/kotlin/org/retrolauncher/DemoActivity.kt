@@ -20,6 +20,7 @@ class DemoActivity : Activity() {
         when (intent?.getStringExtra("what")) {
             "music" -> music()
             "sound" -> sound(intent.getIntExtra("usage", 1), intent.getIntExtra("content", 2))
+            "busy" -> busy(400)
             "silence" -> noise?.pause()
             "pause" -> session?.controller?.transportControls?.pause()
             "play" -> session?.controller?.transportControls?.play()
@@ -81,6 +82,13 @@ class DemoActivity : Activity() {
         playing = true
         show()
         s.isActive = true
+    }
+
+    /** Says where the song is, many times a second, as some players do. */
+    private fun busy(left: Int) {
+        val s = session ?: return
+        s.setPlaybackState(PlaybackState.Builder().setActions(PlaybackState.ACTION_PAUSE).setState(PlaybackState.STATE_PLAYING, 200_000L - left * 50, 1f).build())
+        if (left > 0) android.os.Handler(mainLooper).postDelayed({ busy(left - 1) }, 50)
     }
 
     /** A quiet real tone, with a player that answers the headphone buttons: what a player looks like without notification access. */

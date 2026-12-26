@@ -7,7 +7,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
 import android.media.MediaMetadata
@@ -193,15 +192,20 @@ private class Sound(ctx: Context, private val onChange: () -> Unit) {
     fun start() {
         if (listening || audio == null) return
         listening = true
-        Songs.listen(app) { if (listening) onChange() }
+        Songs.listen(app, onChange)
         audio.registerAudioPlaybackCallback(watcher, main)
-        if (music(audio.activePlaybackConfigurations)) heard(true) else if (Now.playing) stopped()
-        onChange()
+        // The one who starts this looks at it right after.
+        val on = music(audio.activePlaybackConfigurations)
+        if (on && !Now.playing) {
+            Now.playing = true
+            Now.hidden = false
+        } else if (!on && Now.playing) stopped()
     }
 
     fun stop() {
         if (!listening) return
         listening = false
+        Songs.told = null // nothing here may hold on to an old home
         audio?.unregisterAudioPlaybackCallback(watcher)
         calm()
         main.removeCallbacks(check)
@@ -280,7 +284,7 @@ class Song(val title: String, val artist: String?, val pkg: String?, val playing
 private object Songs : BroadcastReceiver() {
     var last: Song? = null
     private var on = false
-    private var told: () -> Unit = {}
+    var told: (() -> Unit)? = null
 
     fun listen(app: Context, onSong: () -> Unit) {
         told = onSong
@@ -305,6 +309,6 @@ private object Songs : BroadcastReceiver() {
             last, x.get("track") as? String, x.get("artist") as? String, if (intent.action.orEmpty().startsWith("com.spotify.")) "com.spotify.music" else null,
             x.get("playing") as? Boolean, number("length") ?: number("duration"), number("playbackPosition") ?: number("position"), SystemClock.elapsedRealtime(),
         )
-        told()
+        told?.invoke()
     }
 }
