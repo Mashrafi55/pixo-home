@@ -443,6 +443,27 @@ class LogicTest {
         assertEquals(listOf(true, true, false, false), listOf("US", "gb", "BD", "").map { Logic.usesMiles(it) })
     }
 
+    @Test fun phonesWallpaperFollowsTheDefaultLauncher() {
+        fun step(default: Boolean, on: Boolean, applied: Boolean, ours: Boolean, same: Boolean = true) = Logic.wallStep(default, on, applied, ours, same)
+        assertEquals(Logic.WallStep.APPLY, step(true, true, false, false))
+        assertEquals(Logic.WallStep.NOTHING, step(false, true, false, false)) // only installed
+        assertEquals(Logic.WallStep.NOTHING, step(true, false, false, false))
+        assertEquals(Logic.WallStep.NOTHING, step(true, true, true, true))
+        assertEquals(Logic.WallStep.APPLY, step(true, true, true, true, same = false)) // a new colour
+        assertEquals(Logic.WallStep.GIVE_BACK, step(false, true, true, true))
+        assertEquals(Logic.WallStep.GIVE_BACK, step(false, true, true, true, same = false))
+        assertEquals(Logic.WallStep.GIVE_BACK, step(true, false, true, true))
+        assertEquals(Logic.WallStep.SWITCH_OFF, step(true, true, true, false)) // picked in Android's settings
+        assertEquals(Logic.WallStep.FORGET, step(false, true, true, false)) // the switch stays on for next time
+        assertEquals(Logic.WallStep.FORGET, step(true, false, true, false))
+    }
+
+    @Test fun aPhotoIsCutToTheScreen() {
+        assertEquals(listOf(1550, 0, 900, 2000), Logic.middle(4000, 2000, 1080, 2400).toList())
+        assertEquals(listOf(0, 800, 1080, 2400), Logic.middle(1080, 4000, 1080, 2400).toList())
+        assertEquals(listOf(0, 0, 1080, 2400), Logic.middle(1080, 2400, 1080, 2400).toList())
+    }
+
     @Test fun codesAreReadableAndForgiving() {
         val random = kotlin.random.Random(1)
         val codes = List(200) { Logic.newCode(random) }

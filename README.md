@@ -47,6 +47,7 @@ Make it yours:
 - A small pixel cat: it yawns, watches a butterfly, plays with yarn and hides in a box as your steps go up, and walks while you walk. Tap it to make it happy, hold and drag it anywhere on home, and pick one animation or all, or switch it off, in **Setup > Animations > Cat**. It stays without steps too
 - Steps from Android's Health Connect, which counts all day by itself (Android 14 and newer, if you allow it), or from the phone's step sensor
 - The distance you walked, small beside the steps: an estimate at 70 cm a step; switch it off in **Setup > Distance walked**
+- One wallpaper everywhere: while Pixo Home is your default launcher, the phone's own wallpaper looks like home. Choose another launcher and the factory wallpaper comes back within about 15 minutes, or your own photo if you picked it in **Setup > Wallpaper**. Android lets no app save the wallpaper you had, so keep a copy of it
 - **Pause app**: hold an app to pause it. It turns faint and does not open from Pixo Home until you unpause it; the full version also keeps its notifications off home. Links in other apps can still open it
 - Every small animation has its own switch in **Setup > Animations**
 - Tap the small gear in the corner to open **Setup**, and the clock to change its style

@@ -2,14 +2,24 @@ package org.retrolauncher
 
 import android.annotation.SuppressLint
 import android.app.WallpaperManager
+import android.app.role.RoleManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
+import android.media.ExifInterface
+import android.net.Uri
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -17,6 +27,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Space
 import android.widget.Toast
+import java.io.File
 import java.util.Random
 import kotlin.concurrent.thread
 import kotlin.math.abs
@@ -333,14 +344,24 @@ class SceneGround(private val ui: Ui, private val name: String, private val stre
 }
 
 /**
- * Optional: gives the phone's own wallpaper the same look as home. Android shows that wallpaper behind
- * apps while they are swiped away and behind the recent apps screen, so without this an old picture
- * flashes up there. Follows home when its colour or picture changes.
+ * Gives the phone's own wallpaper the same look as home, for as long as this is the default launcher. Android shows
+ * that wallpaper behind apps while they are swiped away and behind the recent apps screen, so without this an old
+ * picture flashes up there. It follows home when its colour or picture changes, and goes back afterwards: to the photo
+ * that was picked for it, or to the wallpaper the phone came with. (Android lets no app read the one that was there.)
  */
 object PhoneWall {
-    private var busy = false
+    /** Counts the calls of [sync], so that of several quick ones only the last draws a picture. */
+    @Volatile private var turn = 0
 
-    fun on(prefs: Prefs) = prefs.text("phoneWall") != null
+    fun isDefault(ctx: Context): Boolean {
+        // From Android 11 on, looking up the home app does not work: other launchers are hidden, so the answer is always this one.
+        if (Build.VERSION.SDK_INT >= 29) ctx.getSystemService(RoleManager::class.java)?.let { return it.isRoleHeld(RoleManager.ROLE_HOME) }
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return ctx.packageManager.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == ctx.packageName
+    }
+
+    /** The photo that comes back when this is no longer the launcher. */
+    fun kept(ctx: Context) = File(ctx.filesDir, "own-wallpaper.jpg")
 
     /** The picture this launcher put on the lock screen is still there: nobody has changed it since. */
     fun ownsLock(prefs: Prefs, wm: WallpaperManager): Boolean {
@@ -364,54 +385,124 @@ object PhoneWall {
 
     fun lockLook(prefs: Prefs, name: String) = "${prefs.colour} $name"
 
-    /** Sets a picture again only if its colour or scene has changed since the last time. Someone's own photo is never touched. */
+    /** Brings the phone's wallpaper, and a lock screen picture of ours, in line with home. Someone's own picture there is never touched. */
     fun sync(act: HomeActivity) {
-        if (busy) return
         val w = act.window.decorView.width
         val h = act.window.decorView.height
         if (w == 0 || h < w) return
         val prefs = act.prefs
+        val ui = act.ui
         val home = prefs.text("homeWall").orEmpty()
         val look = "${prefs.colour} $home $w $h"
-        val doHome = on(prefs) && prefs.text("phoneWall") != look
         val lock = prefs.text("lockWall")
-        val doLock = lock != null && prefs.text("lockLook") != lockLook(prefs, lock)
-        if (!doHome && !doLock) return
-        busy = true
-        val ui = act.ui
         val lockNow = lock?.let { lockLook(prefs, it) }
-        val wm = WallpaperManager.getInstance(act.applicationContext)
+        val ctx = act.applicationContext
+        val mine = ++turn
         thread {
-            try {
-                if (doLock && ownsLock(prefs, wm)) {
-                    val id = put(wm, ui, lock!!, 1f, w, h, WallpaperManager.FLAG_LOCK)
-                    if (id != 0) {
-                        prefs.put("lockWallId", id.toLong())
-                        prefs.put("lockLook", lockNow)
+            synchronized(this) {
+                if (mine != turn) return@synchronized
+                val wm = WallpaperManager.getInstance(ctx)
+                try {
+                    if (lock != null && prefs.text("lockLook") != lockNow && ownsLock(prefs, wm)) {
+                        val id = put(wm, ui, lock, 1f, w, h, WallpaperManager.FLAG_LOCK)
+                        if (id != 0) {
+                            prefs.put("lockWallId", id.toLong())
+                            prefs.put("lockLook", lockNow)
+                        }
                     }
+                    if (settle(ctx, prefs, wm, look) == Logic.WallStep.APPLY) {
+                        val id = put(wm, ui, home, SceneGround.HOME, w, h, WallpaperManager.FLAG_SYSTEM)
+                        if (id != 0) {
+                            prefs.put("homeWallId", homeId(wm).takeIf { it > 0 }?.toLong() ?: id.toLong())
+                            prefs.put("homeWallLook", look)
+                        }
+                    }
+                } catch (e: Exception) {
+                    // Not allowed on this phone: its wallpaper stays as it was.
                 }
-                if (doHome && put(wm, ui, home, SceneGround.HOME, w, h, WallpaperManager.FLAG_SYSTEM) != 0) prefs.put("phoneWall", look)
-            } catch (e: Exception) {
-                // Not allowed on this phone: its wallpaper stays as it was.
+                WallJob.set(ctx, prefs.number("homeWallId") > 0)
             }
-            busy = false
         }
     }
 
-    fun turnOn(act: HomeActivity) {
-        act.prefs.put("phoneWall", "")
-        sync(act)
+    /** The same without a screen: only takes our picture off when this is no longer the launcher. Not for the main thread. */
+    fun check(ctx: Context) = synchronized(this) {
+        val prefs = Prefs(ctx)
+        try {
+            settle(ctx, prefs, WallpaperManager.getInstance(ctx), prefs.text("homeWallLook"))
+        } catch (e: Exception) {
+            // Tried again next time.
+        }
+        WallJob.set(ctx, prefs.number("homeWallId") > 0)
     }
 
-    fun turnOff(act: HomeActivity) {
-        act.prefs.put("phoneWall", null)
-        val wm = WallpaperManager.getInstance(act.applicationContext)
-        thread {
-            try {
-                wm.clear(WallpaperManager.FLAG_SYSTEM)
-            } catch (e: Exception) {
+    /** Android's own way, clear(), would take the lock screen's picture away too. */
+    private fun factory(wm: WallpaperManager) {
+        val d = wm.getBuiltInDrawable(WallpaperManager.FLAG_SYSTEM)
+        if (d == null || d.intrinsicWidth <= 0 || d.intrinsicHeight <= 0) return wm.clear(WallpaperManager.FLAG_SYSTEM)
+        val bmp = Bitmap.createBitmap(d.intrinsicWidth, d.intrinsicHeight, Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, bmp.width, bmp.height)
+        d.draw(Canvas(bmp))
+        wm.setBitmap(bmp, null, true, WallpaperManager.FLAG_SYSTEM)
+        bmp.recycle()
+    }
+
+    private fun homeId(wm: WallpaperManager): Int = wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM)
+
+    /** Decides, and does everything except drawing a new picture. */
+    private fun settle(ctx: Context, prefs: Prefs, wm: WallpaperManager, look: String?): Logic.WallStep {
+        val put = prefs.number("homeWallId")
+        val step = Logic.wallStep(isDefault(ctx), prefs.matchWall, put > 0, put > 0 && homeId(wm).toLong() == put, prefs.text("homeWallLook") == look)
+        when (step) {
+            Logic.WallStep.GIVE_BACK -> {
+                val own = kept(ctx)
+                if (own.exists()) own.inputStream().use { wm.setStream(it, null, false, WallpaperManager.FLAG_SYSTEM) }
+                else factory(wm)
+                prefs.put("homeWallId", 0L)
             }
+            Logic.WallStep.SWITCH_OFF -> {
+                prefs.matchWall = false
+                prefs.put("homeWallId", 0L)
+            }
+            Logic.WallStep.FORGET -> prefs.put("homeWallId", 0L)
+            else -> {}
         }
+        return step
+    }
+
+    /** Keeps a copy of a picked photo, upright and in the shape of the screen. Not for the main thread. */
+    fun keep(ctx: Context, photo: Uri, w: Int, h: Int): Boolean = try {
+        val whole = upright(ctx, photo, max(w, h))
+        val m = Logic.middle(whole.width, whole.height, w, h)
+        val part = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        Canvas(part).drawBitmap(whole, Rect(m[0], m[1], m[0] + m[2], m[1] + m[3]), Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
+        val new = File(ctx.filesDir, "own-wallpaper.new")
+        new.outputStream().use { part.compress(Bitmap.CompressFormat.JPEG, 94, it) }
+        new.renameTo(kept(ctx))
+    } catch (e: Exception) {
+        false
+    } catch (e: OutOfMemoryError) {
+        false
+    }
+
+    /** Reads a photo no larger than needed: its shorter side stays at least [need]. */
+    private fun upright(ctx: Context, photo: Uri, need: Int): Bitmap {
+        val from = ctx.contentResolver
+        if (Build.VERSION.SDK_INT >= 28) return ImageDecoder.decodeBitmap(ImageDecoder.createSource(from, photo)) { d, info, _ ->
+            d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            d.setTargetSampleSize(max(1, minOf(info.size.width, info.size.height) / need))
+        }
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        from.openInputStream(photo)!!.use { BitmapFactory.decodeStream(it, null, size) }
+        val opts = BitmapFactory.Options().apply { inSampleSize = max(1, minOf(size.outWidth, size.outHeight) / need) }
+        val b = from.openInputStream(photo)!!.use { BitmapFactory.decodeStream(it, null, opts) }!!
+        val turned = when (from.openInputStream(photo)!!.use { ExifInterface(it) }.getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> return b
+        }
+        return Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(turned) }, true)
     }
 }
 
@@ -483,7 +574,6 @@ class WallScreen(act: HomeActivity, private var forLock: Boolean = false) : Scre
             else {
                 act.prefs.put("homeWall", key.ifEmpty { null })
                 act.homeChanged()
-                sure = false
             }
             fill()
         }
@@ -495,22 +585,29 @@ class WallScreen(act: HomeActivity, private var forLock: Boolean = false) : Scre
         foot.removeAllViews()
         fun note(text: Int) = foot.addView(para(ui.label(act, 20f, act.getString(text), ui.pal.mid)), lp(MATCH, WRAP, top = 10f, left = 0f))
         if (!forLock) {
-            val on = PhoneWall.on(act.prefs)
-            note(if (sure) R.string.phone_wall_sure else if (on) R.string.phone_wall_on else R.string.phone_wall_off)
-            foot.addView(rule(act, ui.pal.line), lp(MATCH, ui.px(1f), top = 10f))
-            val r = row(48f)
-            r.addView(ui.label(act, 26f, act.getString(if (sure) R.string.phone_wall_yes else R.string.phone_wall), bold = true), lp(0, WRAP, 1f))
-            if (!sure) r.addView(ui.label(act, 20f, act.getString(if (on) R.string.on else R.string.off), ui.pal.mid))
-            ui.pressable(r)
-            r.setOnClickListener {
-                // Both ways lose the picture the phone has now, so each takes a second tap.
-                if (!sure) sure = true else {
-                    sure = false
-                    if (on) PhoneWall.turnOff(act) else PhoneWall.turnOn(act)
-                }
+            val on = act.prefs.matchWall
+            val own = PhoneWall.kept(act).exists()
+            note(if (!on) R.string.phone_wall_off else if (act.isDefaultLauncher()) R.string.phone_wall_on else R.string.phone_wall_later)
+            fun line(name: Int, value: Int, tap: () -> Unit) {
+                foot.addView(rule(act, ui.pal.line), lp(MATCH, ui.px(1f), top = if (foot.childCount == 1) 10f else 0f))
+                val r = row(48f)
+                r.addView(ui.label(act, 26f, act.getString(name), bold = true), lp(0, WRAP, 1f))
+                r.addView(ui.label(act, 20f, act.getString(value), ui.pal.mid))
+                ui.pressable(r)
+                r.setOnClickListener { tap() }
+                foot.addView(r, LayoutParams(MATCH, WRAP))
+            }
+            line(R.string.phone_wall, if (on) R.string.on else R.string.off) {
+                act.prefs.matchWall = !on
+                PhoneWall.sync(act)
                 footer()
             }
-            foot.addView(r, LayoutParams(MATCH, WRAP))
+            if (on) line(R.string.wall_back, if (own) R.string.wall_back_own else R.string.wall_back_factory) {
+                if (own) {
+                    PhoneWall.kept(act).delete()
+                    footer()
+                } else act.pickPhoto()
+            }
             return
         }
         val now = PhoneWall.lockId(wm)
@@ -539,6 +636,12 @@ class WallScreen(act: HomeActivity, private var forLock: Boolean = false) : Scre
                 footer()
             }
         }
+    }
+
+    /** A photo to come back to was picked, or could not be read. */
+    fun picked(ok: Boolean) {
+        if (!ok) Toast.makeText(act, R.string.wall_photo_failed, Toast.LENGTH_SHORT).show()
+        if (!forLock) footer()
     }
 
     private fun set() {

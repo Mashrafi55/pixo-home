@@ -366,6 +366,28 @@ object Logic {
     /** Miles are used on the road in these countries. */
     fun usesMiles(country: String): Boolean = country.uppercase(java.util.Locale.ROOT) in setOf("US", "GB", "LR")
 
+    enum class WallStep { APPLY, GIVE_BACK, SWITCH_OFF, FORGET, NOTHING }
+
+    /**
+     * What to do with the phone's own wallpaper. [applied]: this launcher has put a picture there and not taken it
+     * back; [ours]: that picture is still the one there; [same]: it still looks like home.
+     */
+    fun wallStep(isDefault: Boolean, on: Boolean, applied: Boolean, ours: Boolean, same: Boolean): WallStep = when {
+        !applied -> if (isDefault && on) WallStep.APPLY else WallStep.NOTHING
+        // Someone has picked another wallpaper since. It is never replaced.
+        !ours -> if (isDefault && on) WallStep.SWITCH_OFF else WallStep.FORGET
+        !isDefault || !on -> WallStep.GIVE_BACK
+        !same -> WallStep.APPLY
+        else -> WallStep.NOTHING
+    }
+
+    /** The middle part of a [w] x [h] picture with the shape of the screen: left, top, width, height. */
+    fun middle(w: Int, h: Int, screenW: Int, screenH: Int): IntArray {
+        val cw = minOf(w.toLong(), h.toLong() * screenW / screenH).toInt().coerceAtLeast(1)
+        val ch = minOf(h.toLong(), w.toLong() * screenH / screenW).toInt().coerceAtLeast(1)
+        return intArrayOf((w - cw) / 2, (h - ch) / 2, cw, ch)
+    }
+
     /** Small, medium or large, as a multiplier. */
     fun scale(size: String?): Float = when (size) {
         "s" -> .85f

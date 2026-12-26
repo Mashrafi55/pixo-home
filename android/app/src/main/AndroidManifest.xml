@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- "Uninstall" in an app's menu. Android itself always asks before anything is removed. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
-    <!-- The matching lock screen wallpaper, set only when its button is tapped. -->
+    <!-- The phone's wallpaper looks like home while this is the launcher; the lock screen's only when its button is tapped. -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- Optional home blocks. Each is asked for only when its block is tapped. -->
     <!-- Optional: "use my location" for the weather. Approximate only; the launcher never asks for precise location. -->
@@ -78,6 +78,12 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Puts the phone's own wallpaper back after another launcher was chosen. Only Android can start it. -->
+        <service
+            android:name=".WallJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- "Add to Home screen" in a browser or another app: asks, then adds the icon. Android itself opens this. -->
         <activity

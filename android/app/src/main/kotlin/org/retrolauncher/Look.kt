@@ -79,6 +79,11 @@ class Prefs(ctx: Context) {
         get() = sp.getString("pausedApps", null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
         set(v) = sp.edit().putString("pausedApps", v.joinToString("\n")).apply()
 
+    /** The phone's own wallpaper looks like home for as long as this is the default launcher. */
+    var matchWall: Boolean
+        get() = sp.getBoolean("matchWall", true)
+        set(v) = sp.edit().putBoolean("matchWall", v).apply()
+
     /** The distance beside the steps. */
     var showKm: Boolean
         get() = sp.getBoolean("showKm", true)

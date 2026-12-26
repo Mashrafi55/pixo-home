@@ -25,9 +25,13 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.provider.Settings
+import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -42,6 +46,7 @@ import android.window.OnBackInvokedDispatcher
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.concurrent.thread
 import kotlin.math.abs
 
 /**
@@ -325,6 +330,7 @@ class HomeActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        PhoneWall.sync(this) // it may have just become the default while it was already open
         // Closing the recent apps looks the same as pressing Home. Setup and its pages stay open when the
         // person was gone only a moment; pressing Home while they can be seen closes them as always.
         val quick = screen is AllAppsScreen || screen is SearchScreen || screen is PausedScreen
@@ -595,9 +601,35 @@ class HomeActivity : Activity() {
         recreate()
     }
 
-    fun isDefaultLauncher(): Boolean {
-        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        return packageManager.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName
+    fun isDefaultLauncher(): Boolean = PhoneWall.isDefault(this)
+
+    /** Android's own gallery page: only the one picked photo can be read, without any permission. */
+    fun pickPhoto() {
+        val i = if (Build.VERSION.SDK_INT >= 33) Intent(MediaStore.ACTION_PICK_IMAGES)
+        else Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+        try {
+            startActivityForResult(i.setType("image/*"), PHOTO)
+        } catch (ex: RuntimeException) {
+            Toast.makeText(this, R.string.cant_open, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val photo = data?.data
+        if (requestCode != PHOTO || resultCode != RESULT_OK || photo == null) return
+        val m = DisplayMetrics().also { @Suppress("DEPRECATION") windowManager.defaultDisplay.getRealMetrics(it) }
+        thread {
+            val ok = PhoneWall.keep(applicationContext, photo, m.widthPixels, m.heightPixels)
+            runOnUiThread { (screen as? WallScreen)?.picked(ok) }
+        }
+    }
+
+    /** Another launcher may be chosen on the page that opens now, so look a few times whether that has happened. */
+    fun chooseLauncher() {
+        start(Intent(Settings.ACTION_HOME_SETTINGS))
+        val app = applicationContext
+        for (s in listOf(4, 8, 15, 30, 60)) Handler(Looper.getMainLooper()).postDelayed({ thread { PhoneWall.check(app) } }, s * 1000L)
     }
 
     // ---- status strip and window
@@ -874,6 +906,7 @@ class HomeActivity : Activity() {
     private companion object {
         var reopenSetup = false
         /** Away for less than this counts as a look at the recent apps. */
+        const val PHOTO = 7
         const val GLANCE_MS = 15_000L
         const val HOTSPOT_CHANGED = "android.net.wifi.WIFI_AP_STATE_CHANGED"
         const val HOTSPOT_ON = 13 // Android's own number for "hotspot is on"

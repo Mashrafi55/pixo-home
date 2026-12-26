@@ -31,6 +31,7 @@ class DemoActivity : Activity() {
             "allow" -> requestPermissions(arrayOf("android.permission.health.WRITE_STEPS"), 1)
             "steps" -> steps(intent.getIntExtra("count", 100).toLong())
             "sizes" -> SizeCheck(application, intent.getBooleanExtra("fonts", false)).start()
+            "wall" -> wall(intent.getIntExtra("which", 1))
             "icons" -> Thread { icons() }.start()
         }
         finish()
@@ -127,6 +128,13 @@ class DemoActivity : Activity() {
             .setIntent(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com")))
             .build()
         getSystemService(android.content.pm.ShortcutManager::class.java).requestPinShortcut(s, null)
+    }
+
+    /** Sets a red wallpaper like another app would: home (1), lock screen (2) or both as one (3). */
+    private fun wall(which: Int) {
+        val b = android.graphics.Bitmap.createBitmap(1080, 2400, android.graphics.Bitmap.Config.ARGB_8888)
+        b.eraseColor(android.graphics.Color.RED)
+        android.app.WallpaperManager.getInstance(this).setBitmap(b, null, true, which)
     }
 
     /** Writes steps for the last minutes into Health Connect ("--es what steps --ei count 2000"). */
