@@ -19,7 +19,6 @@ import android.graphics.drawable.InsetDrawable
 import android.os.SystemClock
 import android.provider.CalendarContract
 import android.provider.Settings
-import android.telephony.TelephonyManager
 import android.text.SpannableString
 import android.text.TextPaint
 import android.text.style.ForegroundColorSpan
@@ -1133,9 +1132,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     /** "3.4 km", "11 km", or nothing before the first steps or when it is switched off. */
     private fun distance(n: Int): String {
         if (!act.prefs.showKm) return ""
-        // Many phones are set to American English far away from America, so the SIM card's country goes first.
-        val sim = (act.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager)?.simCountryIso
-        val miles = Logic.usesMiles(if (sim.isNullOrEmpty()) Locale.getDefault().country else sim)
+        val miles = Logic.usesMiles(countryOf(act))
         val tenths = Logic.distance(n, act.prefs.heightCm, miles)
         if (tenths == 0) return ""
         val number = NumberFormat.getInstance().apply {

@@ -371,6 +371,19 @@ object Logic {
     /** Miles are used on the road in these countries. */
     fun usesMiles(country: String): Boolean = country.uppercase(java.util.Locale.ROOT) in setOf("US", "GB", "LR")
 
+    /** People tell their height in feet and inches in these countries. */
+    fun usesFeet(country: String): Boolean =
+        country.uppercase(java.util.Locale.ROOT) in setOf("BD", "IN", "PK", "NP", "LK", "MM", "PH", "US", "GB", "IE", "CA", "LR")
+
+    private fun inches(cm: Int): Int = Math.round(cm / 2.54).toInt()
+
+    /** 170 cm is 5 feet and 7 inches. */
+    fun feet(cm: Int): Pair<Int, Int> = inches(cm).let { it / 12 to it % 12 }
+
+    /** The height in cm after going [by] inches, or centimetres, up or down. */
+    fun taller(cm: Int, by: Int, feet: Boolean): Int =
+        (if (feet) Math.round((inches(cm) + by) * 2.54).toInt() else cm + by).coerceIn(HEIGHTS)
+
     /** Small, medium or large, as a multiplier. */
     fun scale(size: String?): Float = when (size) {
         "s" -> .85f

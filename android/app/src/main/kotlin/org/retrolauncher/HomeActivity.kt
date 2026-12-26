@@ -66,7 +66,7 @@ class HomeActivity : Activity() {
     private var screen: Screen? = null
     /** Where "back" goes from the open screen; null means home. */
     private var parent: (() -> Screen)? = null
-    private var menu: View? = null
+    private var menu: AppMenu? = null
     private var insetTop = 0
     private var insetLeft = 0
     private var insetRight = 0
@@ -204,6 +204,7 @@ class HomeActivity : Activity() {
             readInsets(wi)
             pad(home)
             screen?.let { pad(it) }
+            menu?.fit()
             placeStrip()
             showBar() // now that the height of Android's bar is known
             wi
@@ -415,9 +416,9 @@ class HomeActivity : Activity() {
     private fun hideKeyboard() =
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(root.windowToken, 0)
 
-    fun menu(e: AppEntry) {
+    fun menu(e: AppEntry, paused: Boolean = false) {
         closeMenu()
-        menu = AppMenu(this, e, screen == null).also { root.addView(it, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
+        menu = AppMenu(this, e, screen == null, paused).also { root.addView(it, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
     }
 
     /** Pick how an app's icon is drawn. Back returns to where the app was held. */
@@ -464,11 +465,14 @@ class HomeActivity : Activity() {
 
     // ---- actions
 
-    /** Opens an app, or the pause screen first if it is paused or Focus holds it back. */
+    /** Opens an app. A paused one shows a small panel to unpause it, and one that Focus holds back its pause screen. */
     fun launch(e: AppEntry) {
         val focus = Logic.paused(prefs.focusOn, prefs.focusApps, e.key, freeUntil[e.key], SystemClock.elapsedRealtime())
         when (Logic.heldBy(prefs.pausedApps, e.key, focus)) {
-            "app" -> open(PausedScreen(this, e, byHand = true), (screen as? AllAppsScreen)?.place())
+            "app" -> {
+                hideKeyboard()
+                menu(e, paused = true)
+            }
             "focus" -> open(PausedScreen(this, e), (screen as? AllAppsScreen)?.place())
             else -> openNow(e)
         }
@@ -482,14 +486,6 @@ class HomeActivity : Activity() {
         NotifyService.pausesChanged()
         home.onApps()
         screen?.onIcons()
-    }
-
-    /** From the pause screen: the app is free again and opens, unless Focus still wants its code. */
-    fun unpauseAndOpen(e: AppEntry) {
-        setPaused(e, false)
-        parent = null
-        closeScreen()
-        launch(e)
     }
 
     /** Got past the pause screen: open the app, and leave it free for a few minutes. */

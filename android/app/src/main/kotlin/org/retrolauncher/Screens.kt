@@ -539,9 +539,17 @@ class PlaceScreen(act: HomeActivity) : Screen(act) {
     }
 }
 
-/** The small menu shown when an app is held. */
+/** The small menu shown when an app is held. With [paused], a paused app was tapped: it only offers to unpause it. */
 @SuppressLint("ViewConstructor")
-class AppMenu(act: HomeActivity, e: AppEntry, fromHome: Boolean) : FrameLayout(act) {
+class AppMenu(private val act: HomeActivity, e: AppEntry, fromHome: Boolean, paused: Boolean = false) : FrameLayout(act) {
+    private val inner = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
+
+    /** Stays above the keyboard, and comes down with it. */
+    fun fit() {
+        val side = act.ui.side + act.ui.px(28f)
+        inner.setPadding(side, act.ui.px(16f), side, act.ui.px(12f) + act.insetBottom)
+    }
+
     init {
         val ui = act.ui
         setBackgroundColor((ui.pal.ink and 0x00FFFFFF) or 0x66000000)
@@ -553,12 +561,11 @@ class AppMenu(act: HomeActivity, e: AppEntry, fromHome: Boolean) : FrameLayout(a
             isClickable = true
         }
         panel.addView(rule(act, ui.pal.ink), LinearLayout.LayoutParams(MATCH, ui.px(2f)))
-        val inner = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
-        inner.setPadding(ui.side + ui.px(28f), ui.px(16f), ui.side + ui.px(28f), ui.px(12f) + act.insetBottom)
+        fit()
         val title = ui.label(act, 32f, e.label, bold = true)
         inner.addView(title, LinearLayout.LayoutParams(MATCH, WRAP))
         val onHome = act.prefs.favourites.orEmpty().contains(e.key)
-        if (fromHome) inner.addView(ui.label(act, 20f, act.getString(R.string.drag_hint), ui.pal.mid), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ui.px(4f) })
+        if (fromHome || paused) inner.addView(ui.label(act, 20f, act.getString(if (paused) R.string.app_paused else R.string.drag_hint), ui.pal.mid), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ui.px(4f) })
         var items = 0
         fun item(text: Int, sure: Int? = null, action: () -> Unit) {
             inner.addView(rule(act, ui.pal.line), LinearLayout.LayoutParams(MATCH, ui.px(1f)).apply { topMargin = if (items++ == 0) ui.px(12f) else 0 })
@@ -577,14 +584,16 @@ class AppMenu(act: HomeActivity, e: AppEntry, fromHome: Boolean) : FrameLayout(a
             }
             inner.addView(t, LinearLayout.LayoutParams(MATCH, ui.px(52f)))
         }
-        item(if (onHome) R.string.remove_home else R.string.add_home) { act.toggleFavourite(e) }
+        if (!paused) item(if (onHome) R.string.remove_home else R.string.add_home) { act.toggleFavourite(e) }
         if (act.canPause(e) || e.key in act.prefs.pausedApps) {
             val held = e.key in act.prefs.pausedApps
             item(if (held) R.string.unpause_app else R.string.pause_app) { act.setPaused(e, !held) }
         }
         // Only where the icon can be seen.
-        if (onHome || act.prefs.listIcons) item(R.string.icon) { act.iconStyle(e) }
-        if (e.shortcut != null) {
+        if (!paused && (onHome || act.prefs.listIcons)) item(R.string.icon) { act.iconStyle(e) }
+        if (paused) {
+            // Unpausing is all there is to do here; holding the app gives the whole menu.
+        } else if (e.shortcut != null) {
             // It belongs to another app, whose info and "Uninstall" would be the wrong ones here.
             item(R.string.shortcut_remove, R.string.wall_remove_sure) { act.removeShortcut(e) }
         } else {

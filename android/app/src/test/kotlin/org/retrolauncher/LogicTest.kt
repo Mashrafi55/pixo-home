@@ -444,6 +444,27 @@ class LogicTest {
         assertEquals(listOf(true, true, false, false), listOf("US", "gb", "BD", "").map { Logic.usesMiles(it) })
     }
 
+    @Test fun heightInFeetAndInches() {
+        assertEquals(5 to 7, Logic.feet(170))
+        assertEquals(6 to 0, Logic.feet(Logic.taller(180, 1, true))) // 5 ft 11 in and one more
+        assertEquals(171, Logic.taller(170, 1, false))
+        for (feet in listOf(true, false)) {
+            assertEquals(120, Logic.taller(120, -1, feet))
+            assertEquals(220, Logic.taller(220, 1, feet))
+        }
+        // Every tap changes what is shown by exactly one inch, and going back returns to it.
+        var cm = 122
+        while (cm < 215) {
+            val up = Logic.taller(cm, 1, true)
+            val (f, i) = Logic.feet(cm)
+            val (f2, i2) = Logic.feet(up)
+            assertEquals(f * 12 + i + 1, f2 * 12 + i2)
+            assertEquals(f to i, Logic.feet(Logic.taller(up, -1, true)))
+            cm = up
+        }
+        assertEquals(listOf(true, true, true, false, false), listOf("bd", "IN", "us", "DE", "").map { Logic.usesFeet(it) })
+    }
+
     @Test fun codesAreReadableAndForgiving() {
         val random = kotlin.random.Random(1)
         val codes = List(200) { Logic.newCode(random) }

@@ -405,6 +405,12 @@ object Health {
     }
 }
 
+/** Many phones are set to American English far away from America, so the SIM card's country goes before the language's. */
+fun countryOf(ctx: Context): String {
+    val sim = (ctx.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager)?.simCountryIso
+    return if (sim.isNullOrEmpty()) Locale.getDefault().country else sim
+}
+
 /**
  * Today's steps, and whether the person is walking right now. It listens to the phone's step sensors only between
  * [start] and [stop], that is while home can be seen. [changed] is called when the count or the walking changes.

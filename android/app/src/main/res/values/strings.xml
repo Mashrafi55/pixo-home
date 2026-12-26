@@ -124,12 +124,13 @@
     <string name="unpause_app">Unpause app</string>
     <string name="app_paused">App paused</string>
     <string name="distance">Distance walked</string>
-    <string name="distance_note">A small number beside your steps. It is an estimate from your steps and your height, so a run shows a bit too little. Your height stays on this phone.</string>
+    <string name="distance_note">Why your height? Your phone counts steps, not distance. Taller people take longer steps, so your height tells Pixo how far each step goes. The distance is an estimate. Your height stays on this phone.</string>
     <string name="distance_show">Show beside steps</string>
     <string name="your_height">Your height</string>
     <string name="height_cm">%d cm</string>
-    <string name="shorter">One centimetre less</string>
-    <string name="taller">One centimetre more</string>
+    <string name="height_feet">%1$d ft %2$d in</string>
+    <string name="shorter">A little shorter</string>
+    <string name="taller">A little taller</string>
     <string name="km">%s km</string>
     <string name="miles">%s mi</string>
     <string name="not_now">Not now</string>
