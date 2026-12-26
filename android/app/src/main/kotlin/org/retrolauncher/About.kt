@@ -39,6 +39,7 @@ class HelpScreen(act: HomeActivity) : Screen(act) {
                 R.string.help_apps to R.string.help_apps_text,
                 R.string.help_home to R.string.help_home_text,
                 R.string.move_cat to R.string.help_cat_text,
+                R.string.help_music to if (Edition.FULL) R.string.help_music_full else R.string.help_music_text,
                 if (Edition.FULL) R.string.notifications to R.string.help_notes_text else null,
                 if (Edition.FULL && LockService.possible) R.string.lock_tap to R.string.help_lock_text else null,
                 R.string.distance to R.string.help_distance_text,

@@ -142,6 +142,11 @@ class Prefs(ctx: Context) {
         get() = Moves.off(sp.getString("movesOff", null), sp.getBoolean("weatherMoves", true))
         set(v) = sp.edit().putString("movesOff", v.joinToString(",") { it.key }).apply()
 
+    /** The picture beside the music buttons: a cassette ("tape") or moving "bars". */
+    var musicLook: String
+        get() = if (sp.getString("musicLook", null) == "bars") "bars" else "tape"
+        set(v) = sp.edit().putString("musicLook", v).apply()
+
     fun moves(m: Moves): Boolean = m !in movesOff
 
     /** The cat on home; off, it is gone until it is switched on again. */

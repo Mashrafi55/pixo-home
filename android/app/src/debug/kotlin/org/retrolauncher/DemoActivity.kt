@@ -19,6 +19,8 @@ class DemoActivity : Activity() {
         super.onCreate(savedInstanceState)
         when (intent?.getStringExtra("what")) {
             "music" -> music()
+            "sound" -> sound(intent.getIntExtra("usage", 1), intent.getIntExtra("content", 2))
+            "silence" -> noise?.pause()
             "pause" -> session?.controller?.transportControls?.pause()
             "play" -> session?.controller?.transportControls?.play()
             "next" -> session?.controller?.transportControls?.skipToNext()
@@ -56,11 +58,13 @@ class DemoActivity : Activity() {
         s.setCallback(object : MediaSession.Callback() {
             override fun onPlay() {
                 playing = true
+                noise?.play()
                 show()
             }
 
             override fun onPause() {
                 playing = false
+                noise?.pause()
                 show()
             }
 
@@ -77,6 +81,21 @@ class DemoActivity : Activity() {
         playing = true
         show()
         s.isActive = true
+    }
+
+    /** A quiet real tone, with a player that answers the headphone buttons: what a player looks like without notification access. */
+    private fun sound(usage: Int, content: Int) {
+        val rate = 8000
+        noise?.release()
+        val t = android.media.AudioTrack.Builder()
+            .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(usage).setContentType(content).build())
+            .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(rate).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
+            .setTransferMode(android.media.AudioTrack.MODE_STATIC).setBufferSizeInBytes(rate * 2).build()
+        t.write(ShortArray(rate) { (300 * Math.sin(it * 2 * Math.PI * 220 / rate)).toInt().toShort() }, 0, rate)
+        t.setLoopPoints(0, rate, -1)
+        t.play()
+        noise = t
+        if (session == null) music()
     }
 
     /** Saves every app's icon (whole, front layer, single-colour layer) as pictures, to tune the pixel conversion. */
@@ -216,5 +235,6 @@ class DemoActivity : Activity() {
         var session: MediaSession? = null
         var playing = false
         var track = 0
+        var noise: android.media.AudioTrack? = null
     }
 }

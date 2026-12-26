@@ -19,7 +19,8 @@ enum class Moves(val key: String, val title: Int, val about: Int, val sample: St
     WEATHER("weather", R.string.move_weather, R.string.move_weather_what, "showers", 0, 11),
     CUP("cup", R.string.move_cup, R.string.move_cup_what, "cup", 34, 44),
     CAT("cat", R.string.move_cat, R.string.move_cat_what, "catfly", 10, 44),
-    MUSIC("music", R.string.move_music, R.string.move_music_what, "bars"),
+    MUSIC("music", R.string.move_music, R.string.move_music_what, "tape"),
+    DANCE("dance", R.string.move_dance, R.string.move_dance_what, Cat.DANCE),
     CLOCK("clock", R.string.move_clock, R.string.move_clock_what, "watch"),
     SCREENS("screens", R.string.move_screens, R.string.move_screens_what, "slide");
 
@@ -52,9 +53,25 @@ class MovesScreen(act: HomeActivity) : Screen(act) {
         line(null, act.getString(R.string.move_all), null, { act.prefs.movesOff.size < Moves.entries.size }) { on ->
             act.prefs.movesOff = if (on) emptySet() else Moves.entries.toSet()
         }
-        for (m in Moves.entries) if (m == Moves.CAT) catLine() else line(m.sample, act.getString(m.title), act.getString(m.about), { act.prefs.moves(m) }) { on ->
+        for (m in Moves.entries) if (m == Moves.CAT) catLine() else line(if (m == Moves.MUSIC) ({ act.prefs.musicLook }) else ({ m.sample }), act.getString(m.title), act.getString(m.about), { act.prefs.moves(m) }) { on ->
             act.prefs.movesOff = if (on) act.prefs.movesOff - m else act.prefs.movesOff + m
+        }.also { if (m == Moves.MUSIC) musicLooks(it) }
+    }
+
+    /** Under the music line: which of the two pictures. */
+    private fun musicLooks(at: Int) {
+        val box = LinearLayout(act).apply { setPadding(0, 0, 0, ui.px(12f)) }
+        fun build() {
+            box.removeAllViews()
+            box.addView(segmented(act, ui, listOf("tape" to act.getString(R.string.music_tape), "bars" to act.getString(R.string.music_bars)), act.prefs.musicLook) {
+                act.prefs.musicLook = it
+                act.homeChanged()
+                build()
+                for (s in shown) s()
+            }, LayoutParams(MATCH, WRAP))
         }
+        build()
+        rows.addView(box, at, lp(MATCH, WRAP, top = 2f))
     }
 
     /** The cat has more to choose, so its line opens a page. */
@@ -82,7 +99,8 @@ class MovesScreen(act: HomeActivity) : Screen(act) {
         rows.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
     }
 
-    private fun line(sample: String?, title: String, about: String?, isOn: () -> Boolean, set: (Boolean) -> Unit) {
+    /** Returns where the thin line under it is. */
+    private fun line(sample: (() -> String)?, title: String, about: String?, isOn: () -> Boolean, set: (Boolean) -> Unit): Int {
         val r = row(if (sample == null) 52f else 62f)
         val picture = sample?.let { IconView(act, ui, Math.round(36f * ui.s / 24) * 24 / ui.s) }
         if (picture != null) r.addView(picture)
@@ -97,7 +115,7 @@ class MovesScreen(act: HomeActivity) : Screen(act) {
             val on = isOn()
             switch.on = on
             r.contentDescription = title + ", " + act.getString(if (on) R.string.on else R.string.off)
-            if (sample != null) if (on) picture?.play(sample) else picture?.still(sample)
+            if (sample != null) if (on) picture?.play(sample()) else picture?.still(sample())
         }
         show()
         shown.add(show)
@@ -109,6 +127,7 @@ class MovesScreen(act: HomeActivity) : Screen(act) {
         }
         rows.addView(r, LayoutParams(MATCH, WRAP))
         rows.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
+        return rows.childCount - 1
     }
 }
 
@@ -120,6 +139,7 @@ fun catName(does: String): Int = when (does) {
     "cathappy" -> R.string.cat_happy
     Cat.WALK -> R.string.cat_walk
     Cat.STORY -> R.string.cat_story
+    Cat.DANCE -> R.string.cat_dance
     else -> R.string.cat_all
 }
 

@@ -16,11 +16,13 @@ Like every website, these services also see your internet address. Nothing else 
 
 ## Permissions
 
+The music buttons need no permission: Android tells every app that music is playing. Some players also send the name of the song to every app on the phone; Pixo Home only shows it.
+
 All are optional, asked for only when you switch on the part that needs them, and can be taken back in Android's settings.
 
 | Permission | Used for |
 |---|---|
-| Notification access, full version only | Waiting notifications, numbers on icons, music buttons. Android lets an app with this access see the text of every notification; Pixo Home shows it on your phone and does not save or send it. |
+| Notification access, full version only | Waiting notifications, numbers on icons, song names from every player. Android lets an app with this access see the text of every notification; Pixo Home shows it on your phone and does not save or send it. |
 | Accessibility, full version only | Double tap to lock, and keeping the top bar in place over chat bubbles. It is set up so that it cannot read the screen. |
 | Calendar | Next event and holidays |
 | Location, approximate or exact, as you choose | Weather where you are, and the name of the place |

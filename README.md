@@ -23,6 +23,16 @@ It sleeps, yawns, watches a butterfly, plays with yarn and hides in a box as you
 <img src="screens/show/cat-tap.gif" width="260" alt="The cat is tapped and shows hearts">
 </p>
 
+## Music on a cassette
+
+The wheels turn while music plays, and the cat puts on its headphones and dances. Play, pause and skip from home. If you like bars more than a cassette, choose them in **Setup > Animations**.
+
+<p align="center">
+<img src="screens/show/music.gif" width="400" alt="The cassette turns and the cat dances with headphones">
+</p>
+
+The light version shows the song name if the player shares it. Spotify does, with **Device Broadcast Status** switched on in its settings.
+
 ## Make it yours
 
 Six colours, five clocks, four fonts, three layouts and four icon styles, in any mix. The pixel icons are made from your own apps.
@@ -91,7 +101,7 @@ Hold it and drag it: apps, blocks and the cat. Or use **Setup > Edit home** to a
 
 ## Only in the full version
 
-Music buttons, notifications on home, the number of new messages on each icon, and a double tap that locks the phone.
+Song names from every player, notifications on home, the number of new messages on each icon, and a double tap that locks the phone.
 
 <p align="center">
 <img src="screens/show/full.png" width="400" alt="Home with music and notifications; numbers on app icons">
@@ -107,7 +117,7 @@ Choose one. You can change to the other at any time and keep your set-up.
 
 <a href="https://github.com/Mashrafi55/pixo-home/releases/download/v0.2.5/Pixo-Home-Light-0.2.5.apk"><img src="screens/show/get-light.png" width="140" alt="Download Light"></a>
 
-**Right for most phones.** Everything on this page, but without notifications, music buttons and double tap to lock.
+**Right for most phones.** Everything on this page, but without notifications, song names from every player and double tap to lock.
 
 <a href="https://github.com/Mashrafi55/pixo-home/releases/download/v0.2.5/Pixo-Home-Full-0.2.5.apk"><img src="screens/show/get-full.png" width="140" alt="Download Full"></a>
 

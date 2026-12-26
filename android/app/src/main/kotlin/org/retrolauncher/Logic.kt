@@ -158,6 +158,22 @@ object Logic {
         return line.take(max)
     }
 
+    /** Whether a sound is music, from what its app says about it. Calls, alarms, games and films say something else. */
+    fun isMusic(usage: Int, content: Int): Boolean = (usage == 1 || usage == 0) && (content == 2 || content == 0) // MEDIA or not said; MUSIC or not said
+
+    /**
+     * What a player said about its song, added to what was known ([was]). Players leave things out: a message about a pause
+     * may have no name in it, and the length is in seconds from some and in milliseconds from others.
+     */
+    fun song(was: Song?, track: String?, artist: String?, pkg: String?, playing: Boolean?, length: Long?, position: Long?, now: Long): Song? {
+        val title = oneLine(track, 80)
+        val same = was?.takeIf { it.pkg == pkg && (title == null || title == it.title) }
+        val name = title ?: same?.title ?: return was
+        val long = length?.takeIf { it > 0 }?.let { if (it < 10_000) it * 1000 else it } ?: same?.length ?: (10 * 60_000L)
+        val left = (long - (position ?: 0).coerceAtLeast(0)).coerceIn(0, 6 * 3_600_000L)
+        return Song(name, oneLine(artist, 80) ?: same?.artist, pkg, playing ?: was?.takeIf { it.pkg == pkg }?.playing ?: true, long, now + left + 20_000, now)
+    }
+
     const val EQ_BARS = 9
     const val EQ_SEGMENTS = 8
 
@@ -767,7 +783,7 @@ object Logic {
     val SMALL = setOf("event", "holiday", "screen", "steps", "focus")
 
     /** Blocks that need notification access, which the light edition does not have. */
-    private val NEED_ACCESS = setOf("music", "alerts")
+    private val NEED_ACCESS = setOf("alerts")
 
     fun forEdition(list: List<Pair<String, Boolean>>, full: Boolean) = if (full) list else list.filter { it.first !in NEED_ACCESS }
 

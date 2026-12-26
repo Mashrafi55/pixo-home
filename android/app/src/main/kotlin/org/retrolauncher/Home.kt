@@ -115,7 +115,10 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     private val music = Music(act) { showMusic() }
     private var musicRow: SwipeRow? = null
     private val musicBox = LinearLayout(act).apply { orientation = VERTICAL }
-    private val eq = EqView(act, ui, act.prefs.moves(Moves.MUSIC))
+    private val eq = if (act.prefs.musicLook == "bars") EqView(act, ui, act.prefs.moves(Moves.MUSIC)) else null
+    /** The cassette; its wheels turn while music plays. */
+    private val tape = if (eq == null) IconView(act, ui, Math.round(44f * ui.s / 24) * 24 / ui.s).apply { still("tape") } else null
+    private var turns = false
     private val songTitle = ui.label(act, 26f, bold = true)
     private val songArtist = ui.label(act, 20f, color = ui.pal.mid)
     private val playIcon = IconView(act, ui, 24f)
@@ -559,14 +562,19 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     private fun buildMusic() {
         val r = row(64f)
-        r.addView(eq)
+        r.addView(eq ?: tape)
         val names = LinearLayout(act).apply { orientation = VERTICAL }
         names.addView(songTitle, LayoutParams(MATCH, WRAP))
         names.addView(songArtist, lp(MATCH, WRAP, top = 4f))
         ui.pressable(names)
         names.setOnClickListener {
-            if (!NotifyService.allowed(act)) act.open(NotifyAccessScreen(act))
-            else if (!music.open()) music.pkg?.let { p -> act.packageManager.getLaunchIntentForPackage(p)?.let { act.start(it) } }
+            val player = music.pkg?.let { act.packageManager.getLaunchIntentForPackage(it) }
+            when {
+                music.access && music.open() -> {}
+                player != null -> act.start(player)
+                Edition.FULL && !music.access -> act.open(NotifyAccessScreen(act)) // for the names of the songs
+                !music.access -> act.start(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC))
+            }
         }
         r.addView(names, lp(0, WRAP, 1f, left = 12f))
         fun button(icon: IconView, name: String, desc: Int, onTap: () -> Unit) {
@@ -591,24 +599,24 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     private fun appName(pkg: String?): String = act.repo.apps.firstOrNull { it.app == pkg }?.label ?: ""
 
     private fun showMusic() {
+        showCat() // it may dance
         if (!has("music")) return
-        val allowed = NotifyService.allowed(act)
         val title = music.title
-        val gone = allowed && (title == null || music.hidden)
-        musicBox.visibility = if (gone) GONE else VISIBLE
-        musicRow?.canSwipe = allowed
-        if (!gone) musicRow?.back()
-        controls.visibility = if (allowed) VISIBLE else GONE
-        if (!allowed) {
-            songTitle.text = act.getString(R.string.music_off)
-            songArtist.text = act.getString(R.string.tap_to_turn_on)
-            eq.playing = false
-            return
+        musicBox.visibility = if (music.there) VISIBLE else GONE
+        if (music.there) musicRow?.back()
+        songTitle.text = title ?: act.getString(if (music.playing) R.string.music_playing else R.string.music_paused)
+        val player = appName(music.pkg)
+        songArtist.text = when {
+            title != null && (music.artist != null || player.isNotEmpty()) -> music.artist ?: player
+            Edition.FULL && !music.access -> act.getString(R.string.music_names)
+            else -> act.getString(R.string.music_open)
         }
-        songTitle.text = title ?: ""
-        songArtist.text = music.artist ?: appName(music.pkg)
         playIcon.set(if (music.playing) "pause" else "play", "")
-        eq.playing = music.playing
+        eq?.playing = music.playing
+        if (tape != null && turns != music.playing) {
+            turns = music.playing
+            if (turns && act.prefs.moves(Moves.MUSIC)) tape.play("tape", loop = true) else tape.still("tape")
+        }
     }
 
     /** The newest notifications, at most three; the heading opens the full list. */
@@ -648,7 +656,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     /** The home screen came into view or left it: music is only watched while it can be seen. */
     fun shown(on: Boolean) {
-        if (on && has("music")) music.start() else music.stop()
+        if (on && (has("music") || act.prefs.catHome && act.prefs.moves(Moves.DANCE))) music.start() else music.stop()
         seen = on
         watchSteps()
         showMusic()
@@ -1147,7 +1155,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     private fun showCat() {
         val counts = Steps.available(act) && Blocks.stepsAllowed(act)
-        pet.show(walker.count, !counts || walker.ready, walker.walking, STEP_GOAL)
+        pet.show(walker.count, !counts || walker.ready, walker.walking, STEP_GOAL, music.playing)
     }
 
     /** A longer text can grow under the cat without a new layout. */

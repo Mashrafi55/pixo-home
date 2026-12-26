@@ -395,7 +395,38 @@ class LogicTest {
         val all = Logic.presetBlocks("dashboard")
         assertEquals(all, Logic.forEdition(all, true))
         val light = Logic.forEdition(all, false).map { it.first }
-        assertEquals(Logic.BLOCKS - setOf("music", "alerts"), Logic.BLOCKS.filter { it in light })
+        assertEquals(Logic.BLOCKS - setOf("alerts"), Logic.BLOCKS.filter { it in light })
+    }
+
+    @Test fun musicIsToldFromOtherSounds() {
+        assertTrue(Logic.isMusic(1, 2)) // a music player
+        assertTrue(Logic.isMusic(1, 0)) // a player that says little
+        assertFalse(Logic.isMusic(1, 3)) // a film
+        assertFalse(Logic.isMusic(2, 1)) // a call
+        assertFalse(Logic.isMusic(4, 4)) // an alarm
+        assertFalse(Logic.isMusic(14, 2)) // a game
+    }
+
+    @Test fun songNamesFromPlayers() {
+        val spotify = "com.spotify.music"
+        val a = Logic.song(null, " Night\n Drive", "The Pixels", spotify, true, 200, 0, 1000)!!
+        assertEquals("Night" to "The Pixels", a.title to a.artist)
+        assertEquals(200_000L, a.length) // seconds
+        assertEquals(200_000L, Logic.song(null, "A", null, null, null, 200_000, null, 0)!!.length) // milliseconds
+        assertTrue(a.fits(true, 201_000) && a.fits(false, 5000))
+        assertFalse("an old name does not stay", a.fits(true, 300_000))
+        // a pause without a name in it
+        val p = Logic.song(a, null, null, spotify, false, null, 50_000, 60_000)!!
+        assertEquals("Night" to "The Pixels", p.title to p.artist)
+        assertTrue(p.fits(false, 900_000))
+        assertFalse("another player is heard", p.fits(true, 61_000))
+        // going on after the pause: the rest of the song counts from now
+        val on = Logic.song(p, null, null, spotify, true, null, 50_000, 900_000)!!
+        assertTrue(on.fits(true, 1_050_000) && !on.fits(true, 1_100_000))
+        assertEquals("the next song has no old artist", null, Logic.song(on, "B", null, spotify, null, null, null, 0)!!.artist)
+        assertEquals(on, Logic.song(on, " ", null, null, true, 5, 5, 0)) // nothing known about another player
+        assertEquals(null, Logic.song(null, null, null, null, true, null, null, 0))
+        assertTrue(Logic.song(null, "x".repeat(500_000), "\u0000", null, true, Long.MAX_VALUE, Long.MIN_VALUE, 0)!!.title.length <= 80)
     }
 
     @Test fun hugeOrBrokenTextIsHarmless() {
@@ -506,7 +537,7 @@ class LogicTest {
         val moods = listOf(0, 1999, 2000, 3999, 4000, 6000, 7999, 8000, 30000).map { Cat.mood(it, 8000) }
         assertEquals(listOf("catsleep", "catsleep", "catyawn", "catyawn", "catfly", "catplay", "catplay", "cathappy", "cathappy"), moods)
         assertEquals("catsleep", Cat.mood(-5, 8000))
-        for (name in Cat.CHOICES + Cat.LOVE + Cat.STORY) for (f in Icons.reel(name)) assertEquals(name, setOf(24), f.map { it.length }.toSet() + f.size)
+        for (name in Cat.CHOICES + Cat.LOVE + Cat.STORY + Cat.DANCE) for (f in Icons.reel(name)) assertEquals(name, setOf(24), f.map { it.length }.toSet() + f.size)
     }
 
     @Test fun catDoesWhatWasChosen() {
