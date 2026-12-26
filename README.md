@@ -48,7 +48,7 @@ Make it yours:
 - Steps from Android's Health Connect, which counts all day by itself (Android 14 and newer, if you allow it), or from the phone's step sensor
 - Every small animation has its own switch in **Setup > Animations**
 - Hold the clock to open **Setup** (it is also in All apps)
-- Hold an app on home and drag it to move it; blocks move the same way in **Setup > Edit home**
+- Hold an app on home and drag it to move it; hold Screen time, Steps, Next event, Holiday or Focus and drag it onto another one to swap them; all blocks move in **Setup > Edit home**
 - One search bar for apps and the web
 - Optional blocks: music and notifications (full version), events, holidays, screen time, steps, tasks, month
 - Websites and other shortcuts from "Add to Home screen"

@@ -232,7 +232,7 @@
     <string name="calendar">Calendar</string>
     <string name="edit_home">Edit home</string>
     <string name="edit_home_what">Move, add, remove</string>
-    <string name="edit_home_note">Hold a block and drag it to move it. Switch a block off to remove it.</string>
+    <string name="edit_home_note">Hold a block and drag it to move it. Switch it off to remove it. The small ones also move on home: hold one and drag it onto another.</string>
     <string name="done">Done</string>
     <string name="arrange_apps">Arrange apps</string>
     <string name="arrange_note">Drag an app to move it. Tap an empty place to add one.</string>

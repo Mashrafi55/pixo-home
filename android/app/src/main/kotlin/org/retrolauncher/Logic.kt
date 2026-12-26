@@ -763,6 +763,23 @@ object Logic {
         return move(out, at, if (small >= 0) small + 1 else apps)
     }
 
+    /** The clock and the weather stay at the top: whatever was put above them comes right after them. */
+    fun headFirst(list: List<Pair<String, Boolean>>): List<Pair<String, Boolean>> =
+        list.sortedBy { if (it.first == "clock" || it.first == "weather") 0 else 1 }
+
+    /** Two blocks trade places. */
+    fun swapBlocks(list: List<Pair<String, Boolean>>, a: String, b: String): List<Pair<String, Boolean>> {
+        val one = list.firstOrNull { it.first == a } ?: return list
+        val two = list.firstOrNull { it.first == b } ?: return list
+        return list.map { if (it.first == a) two else if (it.first == b) one else it }
+    }
+
+    /** The cat's saved place names the first block of its row. When blocks [a] and [b] trade places, the cat stays where it is. */
+    fun swapPlace(saved: String?, a: String, b: String): String? {
+        val name = saved?.takeWhile { it != '|' && it != '#' } ?: return saved
+        return if ('|' !in saved) saved else (if (name == a) b else if (name == b) a else name) + saved.drop(name.length)
+    }
+
     fun <T> move(list: List<T>, from: Int, to: Int): List<T> {
         if (from == to || from !in list.indices || to !in list.indices) return list
         val out = list.toMutableList()

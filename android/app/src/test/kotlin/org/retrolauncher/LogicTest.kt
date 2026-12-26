@@ -560,6 +560,25 @@ class LogicTest {
         for (old in listOf(null, "steps", "event#0|0.95", "search|1.0", "a|b|c|d|e", "a|NaN|1|1|1")) assertEquals(null, Logic.catPlace(old))
     }
 
+    @Test fun smallBlocksTradePlaces() {
+        val list = Logic.parseBlocks("clock:1,weather:1,music:1,screen:1,steps:0,event:1,holiday:1,apps:1", "dashboard")
+        val now = Logic.swapBlocks(list, "screen", "holiday")
+        assertEquals("clock:1,weather:1,music:1,holiday:1,steps:0,event:1,screen:1,apps:1", Logic.formatBlocks(now.take(8)))
+        assertEquals(list, Logic.swapBlocks(now, "screen", "holiday"))
+        assertEquals(list, Logic.swapBlocks(list, "screen", "gone"))
+        // The cat stays where it is, whichever block is there now.
+        assertEquals("screen|0.5|66.8|403.0|1", Logic.swapPlace("holiday|0.5|66.8|403.0|1", "screen", "holiday"))
+        assertEquals("holiday#1|0.5", Logic.swapPlace("screen#1|0.5", "screen", "holiday"))
+        for (same in listOf(null, "steps", "event#0|1.0", "search|1.0")) assertEquals(same, Logic.swapPlace(same, "screen", "steps"))
+    }
+
+    @Test fun nothingGoesAboveTheWeather() {
+        val list = Logic.parseBlocks("clock:1,weather:1,music:1,screen:1", "dashboard")
+        assertEquals(listOf("clock", "weather", "screen", "music"), Logic.headFirst(Logic.move(list, 3, 0)).take(4).map { it.first })
+        assertEquals(listOf("clock", "weather", "music", "screen"), Logic.headFirst(Logic.move(list, 1, 3)).take(4).map { it.first })
+        assertEquals(list, Logic.headFirst(list))
+    }
+
     @Test fun animationsAreSwitchedOneByOne() {
         assertEquals(emptySet<Moves>(), Moves.off(null, true))
         assertEquals(setOf(Moves.WEATHER, Moves.CUP, Moves.CAT), Moves.off(null, false)) // the old single switch was off

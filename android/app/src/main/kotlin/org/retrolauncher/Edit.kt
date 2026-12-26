@@ -60,8 +60,10 @@ class EditHomeScreen(act: HomeActivity) : Screen(act) {
     private var blocks = Logic.forEdition(Logic.parseBlocks(act.prefs.text("blocks"), act.prefs.layout), Edition.FULL)
     private val rowHeight = ui.px(46f)
     private val list = DragRows(act, ui, rowHeight) { from, to ->
-        blocks = Logic.move(blocks, from, to)
-        if (from != to) save()
+        if (from != to) {
+            blocks = Logic.headFirst(Logic.move(blocks, from, to))
+            save()
+        }
         rebuild()
     }
 

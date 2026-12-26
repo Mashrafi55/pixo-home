@@ -120,6 +120,19 @@ class Pet(
         }
     }
 
+    /** The steps are being dragged on home; a cat beside them goes along. */
+    fun carry(dx: Float, dy: Float, ms: Long = 0) {
+        if (!besideSteps) return
+        view.animate().cancel()
+        if (ms > 0) view.animate().translationX(dx).translationY(dy).setDuration(ms) else {
+            view.translationX = dx
+            view.translationY = dy
+        }
+    }
+
+    /** Two small blocks trade places; the cat's own place stays the same. */
+    fun swapped(a: String, b: String) = act.prefs.put(key, Logic.swapPlace(act.prefs.text(key), a, b))
+
     private fun play(name: String, loop: Boolean) {
         if (act.prefs.moves(Moves.CAT)) view.play(name, Moves.CAT.first, Moves.CAT.every, loop) else view.still(name)
     }

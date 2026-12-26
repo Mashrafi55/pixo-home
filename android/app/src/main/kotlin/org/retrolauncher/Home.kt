@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.os.SystemClock
 import android.provider.CalendarContract
 import android.provider.Settings
@@ -43,7 +44,7 @@ private const val STEP_GOAL = 8000
 @SuppressLint("ViewConstructor")
 class HomeScreen(act: HomeActivity) : Screen(act) {
     private val layout = act.prefs.layout
-    private val blocks = Logic.forEdition(Logic.parseBlocks(act.prefs.text("blocks"), layout), Edition.FULL).filter { it.second }.map { it.first }
+    private val blocks = Logic.forEdition(Logic.parseBlocks(act.prefs.text("blocks"), layout), Edition.FULL).filter { it.second }.map { it.first }.toMutableList()
     private fun has(block: String) = block in blocks
 
     private val column = LinearLayout(act).apply { orientation = VERTICAL }
@@ -125,6 +126,8 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     /** Every block (or row of small ones) with the place of its first view in the column. */
     private val parts = ArrayList<Pair<String, Int>>()
     private val find = field(ui.label(act, 28f, act.getString(R.string.find_app), ui.pal.mid))
+    /** The small blocks in their order. */
+    private val seats = ArrayList<Pair<String, Tile>>()
     /** The first small block that is alone in its row: the other half is empty. */
     private var lone: View? = null
     private val pet = Pet(act, ui, this, scroll, column, find, if (has("steps")) steps.box else null, { lone }) { i -> parts.lastOrNull { it.second <= i }?.first }
@@ -244,7 +247,9 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
                     while (i < blocks.size && blocks[i] in Logic.SMALL) {
                         if (!first) parts += blocks[i] to column.childCount
                         val a = tile(blocks[i])
+                        seats += blocks[i] to a
                         val c = blocks.getOrNull(i + 1)?.takeIf { it in Logic.SMALL }?.let { tile(it) }
+                        if (c != null) seats += blocks[i + 1] to c
                         if (c == null && lone == null) lone = a.box
                         if (!first || !ruled) column.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
                         column.addView(pair(a, c), lp(MATCH, WRAP, top = if (first) 2f else 0f))
@@ -278,6 +283,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             }
             i++
         }
+        if (seats.size > 1) for ((_, t) in seats) holdable(t)
         if (has("event")) event.valueRow.addView(cup, lp(WRAP, WRAP, left = 8f))
         if (has("screen")) screen.valueRow.addView(bars, lp(WRAP, WRAP, left = 8f))
         if (has("steps")) {
@@ -669,6 +675,8 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             sub.isSingleLine = false
             sub.maxLines = 2
             ui.pressable(box)
+            // Alone in a row there is more room than beside another block.
+            value.addOnLayoutChangeListener { _, l, _, r, _, wasL, _, wasR, _ -> if (r - l != wasR - wasL) value.post { if (value.width > 0) fit() } }
         }
 
         /** Puts [picture] at the right of the title and the value together, so the block does not get taller. */
@@ -1146,6 +1154,193 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     // ---- moving an app: hold it, then drag
 
+    // ---- moving the small blocks
+
+    private var lifted: Lift? = null
+    private var touching = false
+
+    /** Hold a small block and drag it onto another one: they trade places. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun holdable(t: Tile) {
+        t.box.setOnLongClickListener {
+            // A screen reader holds without a finger; there the order is changed in Edit home.
+            if (!touching || lifted != null) return@setOnLongClickListener false
+            lifted = Lift(seats.indexOfFirst { it.second === t }, touchX, touchY)
+            t.box.parent.requestDisallowInterceptTouchEvent(true)
+            act.keepTouch()
+            true
+        }
+        t.box.setOnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    touching = true
+                    touchX = ev.rawX
+                    touchY = ev.rawY
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> touching = false
+            }
+            lifted?.event(ev) ?: false
+        }
+    }
+
+    private inner class Lift(private val from: Int, private val startX: Float, private val startY: Float) {
+        private val box = seats[from].second.box
+        private val look = box.background
+        private val pads = intArrayOf(box.paddingLeft, box.paddingTop, box.paddingRight, box.paddingBottom)
+        /** The empty half of a block that is alone in its row; it is not dragged along. */
+        private val spare = if (box === lone) box.width / 2 else 0
+        private val places = seats.map { (_, t) -> Rect(0, 0, t.box.width, t.box.height).also { column.offsetDescendantRectToMyCoords(t.box, it) } }
+        private var to = from
+        private var over = false
+        private var rawX = startX
+        private var rawY = startY
+        private val startScroll = scroll.scrollY
+        private val at = IntArray(2)
+        private val edge = EdgeScroll(scroll, ui.px(56f), { way ->
+            // Only as far as there are small blocks.
+            if (way < 0) places.first().top < scroll.scrollY else places.last().bottom > scroll.scrollY + scroll.height
+        }) { follow() }
+
+        init {
+            box.isPressed = false
+            // The frame keeps the same distance from the letters on both sides, so it stands out of the block on one.
+            val room = ui.px(14f)
+            box.background = InsetDrawable(GradientDrawable().apply {
+                setColor(ui.pal.ground)
+                setStroke(ui.px(2f), ui.pal.ink)
+            }, pads[0] - room, 0, pads[2] - room + spare, 0)
+            box.setPadding(pads[0], pads[1], pads[2], pads[3]) // a background brings its own
+            free(true)
+            rise(box, 1f)
+            box.pivotX = (box.width - spare) / 2f
+            box.animate().scaleX(1.05f).scaleY(1.05f).setDuration(100)
+        }
+
+        /** Lets the frame stand out at the sides, but not at the top or bottom, where scrolled blocks must stay hidden. */
+        private fun free(on: Boolean) {
+            clipChildren = !on
+            clipToPadding = !on
+            scroll.clipChildren = !on
+            (box.parent as ViewGroup).clipChildren = !on
+            val side = ui.px(24f)
+            scroll.clipBounds = if (on) Rect(-side, 0, scroll.width + side, scroll.height) else null
+        }
+
+        /** Above the other small blocks, also those in the next row. */
+        private fun rise(v: View, z: Float) {
+            v.z = z
+            (v.parent as View).z = z
+        }
+
+        fun event(ev: MotionEvent): Boolean {
+            if (over) return true
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    rawX = ev.rawX
+                    rawY = ev.rawY
+                    follow()
+                    edge.finger(rawY)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    edge.stop()
+                    over = true
+                    if (ev.actionMasked == MotionEvent.ACTION_CANCEL) aim(from)
+                    val (dx, dy) = way(from, to)
+                    slide(from, dx, dy)
+                    box.animate().scaleX(1f).scaleY(1f)
+                    box.postDelayed({ land() }, SLIDE)
+                }
+            }
+            return true
+        }
+
+        /** How far block [i] goes to sit where block [j] sits now, letters under letters. */
+        private fun way(i: Int, j: Int): Pair<Float, Float> = Pair(
+            (places[j].left + seats[j].second.box.paddingLeft - places[i].left - seats[i].second.box.paddingLeft).toFloat(),
+            (places[j].top - places[i].top).toFloat(),
+        )
+
+        private fun slide(i: Int, dx: Float, dy: Float) {
+            seats[i].second.box.animate().translationX(dx).translationY(dy).setDuration(SLIDE)
+            if (seats[i].first == "steps") pet.carry(dx, dy, SLIDE)
+        }
+
+        private fun follow() {
+            val p = places[from]
+            // Inside the blocks' own width, whose sides would cut it off.
+            val dx = (rawX - startX).coerceIn(-p.left.toFloat(), (column.width - p.right + spare).coerceAtLeast(0).toFloat())
+            val dy = rawY - startY + scroll.scrollY - startScroll
+            box.translationX = dx
+            box.translationY = dy
+            if (seats[from].first == "steps") pet.carry(dx, dy)
+            // It goes where the finger is. Far from all of them, it goes back.
+            column.getLocationOnScreen(at)
+            val x = (rawX - at[0]).toInt()
+            val y = (rawY - at[1]).toInt()
+            aim(places.indices.firstOrNull { places[it].contains(x.coerceIn(0, column.width - 1), y) } ?: from)
+        }
+
+        private fun aim(i: Int) {
+            if (i == to) return
+            if (to != from) slide(to, 0f, 0f)
+            to = i
+            if (to != from) way(to, from).let { (dx, dy) -> slide(to, dx, dy) }
+        }
+
+        private fun land() {
+            lifted = null
+            for (i in setOf(from, to)) seats[i].second.box.let {
+                it.animate().cancel()
+                it.translationX = 0f
+                it.translationY = 0f
+                it.scaleX = 1f
+                it.scaleY = 1f
+            }
+            rise(box, 0f)
+            free(false)
+            box.background = look
+            box.setPadding(pads[0], pads[1], pads[2], pads[3])
+            pet.carry(0f, 0f)
+            if (to != from) trade(from, to)
+        }
+    }
+
+    /** Small blocks [i] and [j] trade places, now and for good. */
+    private fun trade(i: Int, j: Int) {
+        val (a, one) = seats[i]
+        val (b, two) = seats[j]
+        act.prefs.put("blocks", Logic.formatBlocks(Logic.swapBlocks(Logic.parseBlocks(act.prefs.text("blocks"), layout), a, b)))
+        pet.swapped(a, b)
+        blocks.replaceAll { if (it == a) b else if (it == b) a else it }
+        parts.replaceAll { (n, at) -> (if (n == a) b else if (n == b) a else n) to at }
+        lone = if (lone === one.box) two.box else if (lone === two.box) one.box else lone
+        // Each takes the other's seat, with the room at its sides that belongs to that seat.
+        fun out(v: View): Pair<View, IntArray> {
+            val row = v.parent as LinearLayout
+            val empty = Space(act)
+            val at = row.indexOfChild(v)
+            val p = v.layoutParams
+            row.removeViewAt(at)
+            row.addView(empty, at, p)
+            return empty to intArrayOf(v.paddingLeft, v.paddingRight)
+        }
+        fun sit(v: View, seat: Pair<View, IntArray>) {
+            val (empty, side) = seat
+            val row = empty.parent as LinearLayout
+            val at = row.indexOfChild(empty)
+            val p = empty.layoutParams
+            row.removeViewAt(at)
+            v.setPadding(side[0], v.paddingTop, side[1], v.paddingBottom)
+            row.addView(v, at, p)
+        }
+        val first = out(one.box)
+        val second = out(two.box)
+        sit(one.box, second)
+        sit(two.box, first)
+        seats[i] = b to two
+        seats[j] = a to one
+    }
+
     /** The apps on home in their order, each with its view. */
     private val cells = ArrayList<Pair<String, View>>()
     private var drag: Drag? = null
@@ -1330,6 +1525,8 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         const val MAX_FAVOURITES = 12
         private const val MORE = 32f
         private const val DOUBLE_TAP = 400L
+        /** How long a small block takes to its new place. */
+        private const val SLIDE = 140L
         private val HEAD = setOf("clock", "weather", "info")
     }
 }
