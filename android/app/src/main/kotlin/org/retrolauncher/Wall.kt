@@ -246,37 +246,89 @@ class Scene private constructor(private val w: Int, private val h: Int) {
         for (i in 0 until 7) box(24 - i / 2, y - 7 + i, 14 + i / 2 * 2, 1, .36f)
     }
 
-    /** Square blocks piled up, with a few still falling. */
-    private fun blocks() {
-        val k = 9
-        val r = Random(17)
-        val shades = floatArrayOf(.16f, .28f, .42f)
-        fun block(cx: Int, y: Int, s: Float) {
-            box(cx * k, y, k - 1, k - 1, s)
-            box(cx * k + 2, y + 2, k - 5, k - 5, s * .55f)
-        }
-        val high = intArrayOf(4, 5, 5, 3, 2, 2, 4, 6, 6, 5, 3, 4)
-        for (x in 0 until w / k) for (i in 0 until high[x % high.size]) if (r.nextInt(12) > 0 || i == 0) block(x, h - (i + 1) * k, shades[r.nextInt(3)])
-        for ((x, y) in listOf(4 to 0, 5 to 0, 5 to 1, 6 to 1)) block(x - 1, at(.64f) + y * k, .3f)
-        for ((x, y) in listOf(9 to 0, 9 to 1, 9 to 2, 10 to 2)) block(x, at(.54f) + y * k, .18f)
-    }
-
     /** White lilies. On short screens the lowest leaves are cut off, so that the clock keeps its empty place. */
     private fun lily(shades: FloatArray) {
         val top = max(h - Lily.ROWS, at(.36f))
         Lily.read { x, y, n, shade -> if (shade != 0) box(x, top + y, n, 1, shades[shade]) }
     }
 
+    private fun rickshaw(shades: FloatArray) {
+        val top = max(h - Rickshaw.ROWS, at(.36f))
+        Lily.read(Rickshaw.CELLS) { x, y, n, shade -> if (shade != 0) box(x, top + y, n, 1, shades[shade]) }
+    }
+
+    /** Inks for [rooftop]. On a dark colour the moon shines and the cat stays dark; on a light one the cat has the ink. */
+    private class Roof(val halo: Float, val moon: Float, val spot: Float, val cat: Float, val far: Float, val farLit: Float, val roof: Float, val tile: Float, val edge: Float, val lit: Float)
+
+    /** The cat of home on a roof, seen from behind, in front of a big moon. */
+    private fun rooftop(k: Roof) {
+        stars(46, .08f, .70f, 21, .3f)
+        val ridge = at(.75f)
+        val mx = 58
+        val my = ridge - 29
+        disc(mx, my, 36, k.halo)
+        disc(mx, my, 31, k.moon)
+        for ((x, y, r) in listOf(Triple(-14, -12, 5), Triple(12, -19, 3), Triple(19, -4, 4), Triple(-20, 6, 3), Triple(-5, -22, 2), Triple(16, 9, 2))) disc(mx + x, my + y, r, k.spot)
+        // Houses far away.
+        val r = Random(9)
+        var x = -3
+        while (x < w) {
+            val bw = 13 + r.nextInt(8)
+            val top = at(.80f) - r.nextInt(at(.05f).coerceAtLeast(1))
+            for (i in 0 until bw) box(x + i, top - minOf(i, bw - 1 - i) * 2 / 3, 1, h, k.far)
+            for (wy in top + 5 until h step 7) for (wx in x + 3 until x + bw - 3 step 5) if (r.nextInt(3) == 0) box(wx, wy, 2, 3, k.farLit)
+            x += bw
+        }
+        // The roof, wider at each row, with its tiles.
+        val eave = at(.93f)
+        for (y in ridge until eave) {
+            val d = y - ridge
+            for (i in 30 - d * 3 / 5 until 88 + d * 3 / 5) {
+                val across = (i + d / 5 * 4 + 400) % 8
+                dot(i, y, if (d % 5 == 4 || across == 0 || (d % 5 == 3 && across == 7)) k.tile else k.roof)
+            }
+        }
+        val out = (eave - ridge) * 3 / 5
+        box(34 - out, eave + 3, 50 + out * 2, h, k.roof * .6f)
+        for (wx in listOf(20, 46, 72)) for ((i, j) in listOf(0 to 0, 6 to 0, 0 to 6, 6 to 6)) box(wx + i, eave + 8 + j, 5, 5, k.lit)
+        box(28 - out, eave, 62 + out * 2, 3, k.edge)
+        box(27, ridge - 2, 64, 3, k.edge)
+        // Chimney, and a small window in the roof.
+        box(78, ridge - 13, 9, 11, k.roof)
+        box(76, ridge - 15, 13, 3, k.edge)
+        for (i in 0 until 9) box(38 - i, ridge + 6 + i, 2 * i + 2, 1, k.edge)
+        box(31, ridge + 15, 16, 14, k.roof * .75f)
+        for ((i, j) in listOf(0 to 0, 5 to 0, 0 to 5, 5 to 5)) box(34 + i, ridge + 17 + j, 4, 4, k.lit)
+        for ((y, row) in CAT.withIndex()) for ((i, c) in row.withIndex()) if (c == '#') dot(mx - 16 + i, ridge - 31 + y, k.cat)
+    }
+
     companion object {
         const val COLS = 108
 
+        private val ROOF_DARK = Roof(.09f, .66f, .52f, 0f, .13f, .5f, .24f, .34f, .46f, .8f)
+        /** Home has texts and icons on top, so there the moon and the cat are softer. */
+        private val ROOF_DARK_HOME = Roof(.09f, .46f, .36f, 0f, .13f, .4f, .24f, .34f, .46f, .6f)
+        private val ROOF_LIGHT = Roof(.07f, .17f, .25f, .9f, .16f, .02f, .44f, .56f, .66f, .04f)
+        private val ROOF_LIGHT_HOME = Roof(.07f, .17f, .25f, .62f, .16f, .02f, .38f, .48f, .58f, .04f)
+
+        /** The cat from behind; the last rows are its tail, hanging over the ridge. */
+        private val CAT = listOf(
+            "..........#........#....", "..........##......##....", "..........###....###....", "..........##########....", ".........############...",
+            ".........############...", ".........############...", ".........############...", "..........##########....", "...........########.....",
+            "..........##########....", ".........############...", "........##############..", ".......################.", ".......################.",
+            "......##################", "......##################", "......##################", "......##################", "......##################",
+            "......##################", "......##################", ".......################.", ".......################.", "........##############..",
+            "........##############..", ".......################.", "....###################.", "...###################..", "..####..................",
+            "..###...................", "..###...................", "..###...................", "..###...................", "..####..................",
+            "...###...##.............", "...########.............", "....######..............",
+        )
+
         /** Key and name of every picture, in the order they are offered. */
         val ALL = listOf(
-            "lily" to R.string.wall_lily,
+            "lily" to R.string.wall_lily, "rooftop" to R.string.wall_rooftop, "rickshaw" to R.string.wall_rickshaw,
             "hills" to R.string.wall_hills, "mountains" to R.string.wall_mountains, "village" to R.string.wall_village,
             "sea" to R.string.wall_sea, "city" to R.string.wall_city, "forest" to R.string.wall_forest,
             "night" to R.string.wall_night, "rain" to R.string.wall_rain, "planet" to R.string.wall_planet,
-            "blocks" to R.string.wall_blocks,
         )
 
         /** Draws a picture as a tiny bitmap, one pixel per cell. [strength] thins the ink, so text stays easy to read on it. */
@@ -292,7 +344,11 @@ class Scene private constructor(private val w: Int, private val h: Int) {
                 "night" -> s.night()
                 "rain" -> s.rain()
                 "planet" -> s.planet()
-                "blocks" -> s.blocks()
+                "rickshaw" -> s.rickshaw(if (strength <= SceneGround.HOME) Rickshaw.HOME else Rickshaw.FULL)
+                "rooftop" -> {
+                    val faint = strength <= SceneGround.HOME
+                    s.rooftop(if (ui.pal.dark) if (faint) ROOF_DARK_HOME else ROOF_DARK else if (faint) ROOF_LIGHT_HOME else ROOF_LIGHT)
+                }
                 "lily" -> {
                     val faint = strength <= SceneGround.HOME
                     s.lily(if (ui.pal.dark) if (faint) Lily.DARK_HOME else Lily.DARK else if (faint) Lily.LIGHT_HOME else Lily.LIGHT)

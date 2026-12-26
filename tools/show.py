@@ -181,8 +181,8 @@ CARDS = {
                      still("navy", "Numbers on icons", "city", clock="dots", city="New York", wait=7)],
 }
 
-WALLS = [("lily", "navy"), ("hills", "green"), ("sea", "pink"), ("city", "night"), ("village", "cream"), ("mountains", "paper"),
-         ("planet", "navy"), ("forest", "green"), ("rain", "pink"), ("night", "night"), ("blocks", "cream"), ("lily", "pink")]
+WALLS = [("lily", "navy"), ("rickshaw", "cream"), ("sea", "pink"), ("rooftop", "night"), ("hills", "green"), ("mountains", "paper"),
+         ("planet", "navy"), ("village", "cream"), ("rain", "pink"), ("city", "night"), ("forest", "green"), ("night", "navy")]
 
 
 def walls():

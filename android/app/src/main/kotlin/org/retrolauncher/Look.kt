@@ -62,6 +62,11 @@ class Prefs(ctx: Context) {
     private val pausedList = SavedList()
     private val sp: SharedPreferences = ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE)
 
+    init {
+        // The wallpaper "blocks" is gone; whoever had it gets the one that took its place.
+        for (key in arrayOf("homeWall", "lockWall")) if (sp.getString(key, null) == "blocks") sp.edit().putString(key, "rickshaw").apply()
+    }
+
     var colour: String
         get() = sp.getString("colour", "green") ?: "green"
         set(v) = sp.edit().putString("colour", v).apply()

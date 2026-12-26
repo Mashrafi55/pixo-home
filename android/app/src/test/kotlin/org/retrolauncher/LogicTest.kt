@@ -665,6 +665,14 @@ class LogicTest {
             assertTrue(shade in Lily.DARK.indices)
         }
         assertTrue(wide.all { it == Scene.COLS })
+        val drawn = IntArray(Rickshaw.ROWS)
+        Lily.read(Rickshaw.CELLS) { x, y, n, shade ->
+            assertEquals(drawn[y], x)
+            drawn[y] += n
+            assertTrue(shade in Rickshaw.FULL.indices)
+        }
+        assertTrue(drawn.all { it == Scene.COLS })
+        assertEquals(Rickshaw.FULL.size, Rickshaw.HOME.size)
         for (s in listOf(Lily.DARK, Lily.LIGHT, Lily.DARK_HOME, Lily.LIGHT_HOME)) assertEquals(7, s.size)
     }
 }

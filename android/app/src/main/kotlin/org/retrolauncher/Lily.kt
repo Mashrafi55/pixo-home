@@ -14,12 +14,11 @@ object Lily {
 
     const val ROWS = 150
 
-    /** Calls [run] with the column, the row, how many cells, and the shade. */
-    inline fun read(run: (x: Int, y: Int, n: Int, shade: Int) -> Unit) {
+    /** Goes through a drawing packed like this one. Calls [run] with the column, the row, how many cells, and the shade. */
+    inline fun read(t: String = CELLS, run: (x: Int, y: Int, n: Int, shade: Int) -> Unit) {
         var x = 0
         var y = 0
         var i = 0
-        val t = CELLS
         while (i < t.length) {
             val c = t[i++]
             if (c == '\n') {
