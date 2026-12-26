@@ -7,6 +7,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT as MATCH
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT as WRAP
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Space
 
 /**
  * Every animation in the launcher. A new one only needs a line here: it then has its own switch in Setup,
@@ -69,7 +70,7 @@ class MovesScreen(act: HomeActivity) : Screen(act) {
         r.addView(state)
         val sample = act.prefs.catShows.takeIf { it != Cat.ALL } ?: Moves.CAT.sample
         val show = {
-            val on = act.prefs.moves(Moves.CAT)
+            val on = act.prefs.catHome && act.prefs.moves(Moves.CAT)
             state.text = act.getString(if (on) R.string.on else R.string.off) + " >"
             if (on) picture.play(sample) else picture.still(sample)
         }
@@ -141,6 +142,11 @@ class CatScreen(act: HomeActivity) : Screen(act) {
 
     private fun build() {
         rows.removeAllViews()
+        val there = act.prefs.catHome
+        line(null, act.getString(R.string.cat_home), act.getString(R.string.cat_home_what), plainSwitch().apply { on = there }, act.getString(if (there) R.string.on else R.string.off)) {
+            act.prefs.catHome = !there
+        }
+        if (!there) return // nothing more to choose for a cat that is not there
         val on = act.prefs.moves(Moves.CAT)
         val switch = plainSwitch().apply { this.on = on }
         line(null, act.getString(R.string.cat_moves), act.getString(R.string.cat_moves_what), switch, act.getString(if (on) R.string.on else R.string.off)) {
@@ -153,6 +159,8 @@ class CatScreen(act: HomeActivity) : Screen(act) {
                 act.prefs.catShows = choice
             }
         }
+        val place = "catAt-" + act.prefs.layout
+        if ((act.prefs.text(place) ?: Pet.STEPS) != Pet.STEPS) line(null, act.getString(R.string.cat_back), act.getString(R.string.cat_back_what), Space(act), "") { act.prefs.put(place, null) }
     }
 
     private fun line(sample: String?, title: String, about: String?, end: View, says: String, onTap: () -> Unit) {

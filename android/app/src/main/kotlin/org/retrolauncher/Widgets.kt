@@ -98,7 +98,7 @@ object Icons {
 
 /** One pixel icon, or a letter tile when the app has no hand-drawn icon. Every pixel lands on whole screen pixels. */
 @SuppressLint("ViewConstructor")
-class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View(ctx) {
+class IconView(ctx: Context, private val ui: Ui, private var size: Float) : View(ctx) {
     private var rows: Array<String>? = null
     private var letter = ""
     private var cell = 1
@@ -212,12 +212,23 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
         frame = 0
         rows = drawing
         letter = label.trim().take(1).uppercase()
+        val was = edge(cols) to edge(lines)
         cols = rows?.get(0)?.length ?: 12
         lines = rows?.size ?: 12
         cell = (size * ui.s / minOf(cols, 12)).roundToInt().coerceAtLeast(1)
         span = cell * 12
         letterPaint.textSize = cell * cols * .66f
-        requestLayout()
+        // Another picture of the same size needs no new layout.
+        if (was != edge(cols) to edge(lines) || measuredWidth == 0) requestLayout()
+        invalidate()
+    }
+
+    /** Another size, in design pixels. The one who calls this also measures the view again. */
+    fun resize(to: Float) {
+        if (to == size) return
+        size = to
+        cell = (size * ui.s / minOf(cols, 12)).roundToInt().coerceAtLeast(1)
+        span = cell * 12
         invalidate()
     }
 
@@ -246,7 +257,11 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
     /** Where grid line [i] falls. Finer grids than the hand-drawn 12 are fitted into the same square. */
     private fun edge(i: Int): Int = if (cols <= 12) i * cell else Math.round(i * span / cols.toFloat())
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(edge(cols), edge(lines))
+    /** Always as big as its picture, except where it is told to take no room at all, see [Pet]. */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val none = MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY)
+        setMeasuredDimension(if (widthMeasureSpec == none) 0 else edge(cols), if (heightMeasureSpec == none) 0 else edge(lines))
+    }
 
     override fun onDraw(canvas: Canvas) {
         val r = reel.getOrNull(frame) ?: rows

@@ -91,6 +91,11 @@ class Prefs(ctx: Context) {
 
     fun moves(m: Moves): Boolean = m !in movesOff
 
+    /** The cat on home; off, it is gone until it is switched on again. */
+    var catHome: Boolean
+        get() = sp.getBoolean("catHome", true)
+        set(v) = sp.edit().putBoolean("catHome", v).apply()
+
     /** What the cat does: [Cat.ALL], or the name of the one thing it always does. */
     var catShows: String
         get() = sp.getString("catShows", null)?.takeIf { it in Cat.CHOICES } ?: Cat.ALL

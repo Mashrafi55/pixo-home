@@ -23,9 +23,14 @@
     <string name="move_cup_what">Steam, when you have no event</string>
     <string name="move_cat">Cat</string>
     <string name="move_cat_what">Choose what it does</string>
-    <string name="cat_note">The cat sits beside your steps. To have it without steps, switch on Cat in Edit home.</string>
+    <string name="cat_note">On home, hold the cat and drag it to another line. Tap it to make it happy.</string>
+    <string name="cat_home">Show the cat</string>
+    <string name="cat_home_what">Off: it is gone from home</string>
+    <string name="cat_back">Put it back</string>
+    <string name="cat_back_what">To where it sat at first</string>
+    <string name="cat_open">open its page</string>
     <string name="cat_moves">Movement</string>
-    <string name="cat_moves_what">Off: the picture still changes, but stands still</string>
+    <string name="cat_moves_what">Off: it changes, but stands still</string>
     <string name="cat_all">All</string>
     <string name="cat_all_what">Follows your steps, walks when you walk</string>
     <string name="cat_sleep">Asleep</string>

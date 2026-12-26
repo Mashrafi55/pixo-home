@@ -1,5 +1,6 @@
 package org.retrolauncher
 
+import kotlin.math.hypot
 import kotlin.math.sqrt
 /** Plain logic with no Android classes, so it can be unit tested on a computer. */
 object Logic {
@@ -621,9 +622,43 @@ object Logic {
         }
     }
 
+    /** Something on home that the cat must not cover. */
+    class Box(val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+    /** A line the cat can sit on, at height [y], with everything around it in [taken]. */
+    class Shelf(val name: String, val y: Int, val left: Int, val right: Int, val taken: List<Box>)
+
+    /** The cat's left and top edge when it sits on the line called [name]. */
+    data class Spot(val name: String, val x: Int, val y: Int)
+
+    /**
+     * The free place closest to [wantX] (left edge) and [wantY] (the line under its feet) for a cat of [size], or null
+     * when it would cover something everywhere. The top eighth of its picture is empty and may touch what is above.
+     */
+    fun catSpot(shelves: List<Shelf>, wantX: Int, wantY: Int, size: Int): Spot? {
+        var best: Spot? = null
+        var least = Double.MAX_VALUE
+        for (s in shelves) {
+            val last = s.right - size
+            if (last < s.left) continue
+            val near = s.taken.filter { it.bottom > s.y - size + size / 8 && it.top < s.y }
+            // The closest free place is where it was wanted, at an end of the line, or right beside something.
+            val tries = listOf(wantX.coerceIn(s.left, last), s.left, last) + near.flatMap { listOf(it.left - size, it.right) }
+            for (x in tries) {
+                if (x < s.left || x > last || near.any { it.left < x + size && it.right > x }) continue
+                val far = hypot((x - wantX).toDouble(), (s.y - wantY).toDouble())
+                if (far < least) {
+                    least = far
+                    best = Spot(s.name, x, s.y - size)
+                }
+            }
+        }
+        return best
+    }
+
     /** Home blocks, in their default order. The small ones sit two to a row. */
-    val BLOCKS = listOf("clock", "weather", "info", "music", "month", "upcoming", "event", "holiday", "screen", "steps", "cat", "focus", "tasks", "alerts", "apps")
-    val SMALL = setOf("event", "holiday", "screen", "steps", "cat", "focus")
+    val BLOCKS = listOf("clock", "weather", "info", "music", "month", "upcoming", "event", "holiday", "screen", "steps", "focus", "tasks", "alerts", "apps")
+    val SMALL = setOf("event", "holiday", "screen", "steps", "focus")
 
     /** Blocks that need notification access, which the light edition does not have. */
     private val NEED_ACCESS = setOf("music", "alerts")

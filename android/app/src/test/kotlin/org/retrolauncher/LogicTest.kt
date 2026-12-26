@@ -465,7 +465,7 @@ class LogicTest {
         val moods = listOf(0, 1999, 2000, 3999, 4000, 6000, 7999, 8000, 30000).map { Cat.mood(it, 8000) }
         assertEquals(listOf("catsleep", "catsleep", "catyawn", "catyawn", "catfly", "catplay", "catplay", "cathappy", "cathappy"), moods)
         assertEquals("catsleep", Cat.mood(-5, 8000))
-        for (name in Cat.CHOICES) for (f in Icons.reel(name)) assertEquals(name, setOf(24), f.map { it.length }.toSet() + f.size)
+        for (name in Cat.CHOICES + Cat.LOVE) for (f in Icons.reel(name)) assertEquals(name, setOf(24), f.map { it.length }.toSet() + f.size)
     }
 
     @Test fun catDoesWhatWasChosen() {
@@ -477,10 +477,30 @@ class LogicTest {
         assertEquals(Cat.NAMES, (0L..4L).map { Cat.shows(Cat.ALL, null, 8000, false, it * 600_000 + 5) })
     }
 
-    @Test fun aHomeSavedBeforeTheCatBlockStaysTheSame() {
-        val old = Logic.parseBlocks("clock:1,steps:1,apps:1", "dashboard")
+    @Test fun savedHomesWithTheOldCatBlockStillLoad() {
+        val old = Logic.parseBlocks("clock:1,cat:1,steps:1,apps:1", "dashboard")
         assertEquals(listOf("clock", "steps", "apps"), old.filter { it.second }.map { it.first })
-        assertEquals(true, ("cat" to false) in old)
+        assertEquals(Logic.BLOCKS.sorted(), old.map { it.first }.sorted())
+    }
+
+    @Test fun theCatSitsWhereNothingIsCovered() {
+        fun shelf(name: String, y: Int, vararg taken: Logic.Box) = Logic.Shelf(name, y, 0, 400, taken.toList())
+        val free = shelf("a", 200)
+        assertEquals(Logic.Spot("a", 150, 100), Logic.catSpot(listOf(free), 150, 200, 100))
+        assertEquals(300, Logic.catSpot(listOf(free), 900, 200, 100)!!.x) // stays on the line
+        // On a text: right beside it, on the closer side.
+        val text = Logic.Box(120, 150, 260, 190)
+        assertEquals(260, Logic.catSpot(listOf(shelf("a", 200, text)), 200, 200, 100)!!.x)
+        assertEquals(20, Logic.catSpot(listOf(shelf("a", 200, text)), 60, 200, 100)!!.x)
+        // Only the empty top of the picture may touch something; what is below the line does not matter.
+        assertEquals(200, Logic.catSpot(listOf(shelf("a", 200, Logic.Box(0, 50, 400, 112), Logic.Box(0, 200, 400, 300))), 200, 200, 100)!!.x)
+        // A crowded line: the next one.
+        val full = shelf("a", 200, Logic.Box(80, 150, 330, 190))
+        assertEquals("b", Logic.catSpot(listOf(full, shelf("b", 500)), 100, 200, 100)!!.name)
+        assertEquals(null, Logic.catSpot(listOf(full), 100, 200, 100))
+        assertEquals("a", Logic.catSpot(listOf(full), 100, 200, 70)!!.name) // a smaller cat fits
+        assertEquals(null, Logic.catSpot(listOf(Logic.Shelf("short", 200, 0, 50, emptyList())), 0, 200, 100))
+        assertEquals(null, Logic.catSpot(emptyList(), 0, 0, 100))
     }
 
     @Test fun animationsAreSwitchedOneByOne() {

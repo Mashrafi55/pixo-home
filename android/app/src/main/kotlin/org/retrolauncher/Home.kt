@@ -75,10 +75,6 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     }
     private val screen = Tile(R.string.screen_time)
     private val steps = Tile(R.string.steps)
-    private val catBox = Tile(R.string.move_cat)
-    /** In its own block, or else beside the steps. */
-    private val cat = IconView(act, ui, Math.round(54f * ui.s / 24) * 24 / ui.s).apply { visibility = GONE } // every dot is the same whole number of pixels
-    private var catDoes = ""
     private val walker = Steps(act, act.prefs) { showSteps() }
     private var seen = false
     private val focus = Tile(R.string.focus)
@@ -122,6 +118,8 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     }
     /** Every block (or row of small ones) with the place of its first view in the column. */
     private val parts = ArrayList<Pair<String, Int>>()
+    private val find = field(ui.label(act, 28f, act.getString(R.string.find_app), ui.pal.mid))
+    private val pet = Pet(act, ui, this, scroll, column, find, if (has("steps")) steps.box else null) { i -> parts.lastOrNull { it.second <= i }?.first }
     private val moreRow = row(MORE).apply { gravity = Gravity.CENTER }
     private val moreText = ui.label(act, 20f, "", ui.pal.mid)
     private val edge = rule(act, ui.pal.mid)
@@ -149,7 +147,6 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         build()
         buildMore()
 
-        val find = field(ui.label(act, 28f, act.getString(R.string.find_app), ui.pal.mid))
         ui.pressable(find)
         find.setOnClickListener { act.open(SearchScreen(act)) }
         addView(find, LayoutParams(MATCH, WRAP))
@@ -163,6 +160,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         ui.pressable(all)
         all.setOnClickListener { act.open(AllAppsScreen(act)) }
         addView(all, LayoutParams(MATCH, WRAP))
+        addView(pet.view, LayoutParams(0, 0)) // takes no room; it is laid out by itself, above everything
 
         // Only the clock opens Setup when held: holding the bottom of the screen belongs to the phone (Circle to Search).
         clock.setOnLongClickListener {
@@ -270,13 +268,9 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         if (has("event")) event.valueRow.addView(cup, lp(WRAP, WRAP, left = 8f))
         if (has("screen")) screen.valueRow.addView(bars, lp(WRAP, WRAP, left = 8f))
         if (has("steps")) {
-            if (!has("cat")) steps.beside(cat)
+            steps.beside(pet.seat)
             steps.box.removeView(steps.sub)
             steps.box.addView(progress, lp(MATCH, WRAP, top = 9f))
-        }
-        if (has("cat")) {
-            catBox.beside(cat)
-            catBox.box.removeView(catBox.sub)
         }
         showWeather()
         showFocus()
@@ -301,7 +295,10 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         moreBox.addView(moreRow, FrameLayout.LayoutParams(MATCH, MATCH))
         moreBox.addView(edge, FrameLayout.LayoutParams(MATCH, ui.px(1f)))
         addView(moreBox, LayoutParams(MATCH, 0))
-        scroll.setOnScrollChangeListener { _, _, _, _, _ -> showMore() }
+        scroll.setOnScrollChangeListener { _, _, _, _, _ ->
+            showMore()
+            pet.put()
+        }
     }
 
     private fun showMore() {
@@ -433,6 +430,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
+        pet.place()
         post { showMore() } // changing a text during the layout itself would be lost
     }
 
@@ -570,7 +568,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     /** Steps are only listened to while home can be seen, and walking only if the cat can show it. */
     private fun watchSteps() {
-        if (seen && (has("steps") || has("cat"))) walker.start(act.prefs.catShows == Cat.ALL) else walker.stop()
+        if (seen && (has("steps") || act.prefs.catHome)) walker.start(act.prefs.catHome && act.prefs.catShows == Cat.ALL) else walker.stop()
         showSteps()
     }
 
@@ -598,7 +596,6 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         "holiday" -> holiday
         "screen" -> screen
         "focus" -> focus
-        "cat" -> catBox
         else -> steps
     }
 
@@ -641,6 +638,8 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             value.text = v
             sub.text = s
             fit()
+            removeCallbacks(catMoves)
+            post(catMoves)
             box.setOnClickListener(if (onTap == null) null else View.OnClickListener { onTap() })
             box.isClickable = onTap != null
         }
@@ -1004,22 +1003,11 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     private fun showCat() {
         val counts = Steps.available(act) && Blocks.stepsAllowed(act)
-        if (!has("cat") && (!has("steps") || !counts)) {
-            cat.visibility = GONE
-            return
-        }
-        // Until the first count is known the cat would show the wrong thing for a moment.
-        if (counts && !walker.ready) {
-            if (catDoes.isEmpty()) cat.visibility = INVISIBLE
-            return
-        }
-        cat.visibility = VISIBLE
-        val does = Cat.shows(act.prefs.catShows, walker.count, STEP_GOAL, walker.walking, System.currentTimeMillis())
-        if (does == catDoes) return
-        catDoes = does
-        if (act.prefs.moves(Moves.CAT)) cat.play(does, Moves.CAT.first, Moves.CAT.every, does == Cat.WALK) else cat.still(does)
-        if (has("cat")) catBox.show(act.getString(catName(does)), "") { act.open(CatScreen(act)) }
+        pet.show(walker.count, !counts || walker.ready, walker.walking, STEP_GOAL)
     }
+
+    /** A longer text can grow under the cat without a new layout. */
+    private val catMoves = Runnable { pet.place() }
 
     /**
      * Brings the blocks up to date. Called when the home screen comes into view,
@@ -1050,6 +1038,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         clock.set(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), act.prefs.clock24, spokenFormat.format(Date(now.timeInMillis)))
         walker.refresh()
         showCat()
+        pet.place()
         val day = now.get(Calendar.DAY_OF_YEAR)
         if (day != shownDay) {
             shownDay = day
