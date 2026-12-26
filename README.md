@@ -2,11 +2,15 @@
 
 <h1 align="center">Pixo Home</h1>
 
-<p align="center">A calm, minimalist home screen for Android, drawn in pixels like an old LCD.<br>Only 0.3 MB. No ads, no account, no tracking.</p>
+<h3 align="center">Your phone, but calmer. And there's a cat.</h3>
+
+<p align="center">Pixo Home turns your home screen into a quiet little pixel world.<br>The cat wakes up as you walk and dances when you play music.</p>
+
+<p align="center">Free, only 0.3 MB. No ads, no account, no tracking.</p>
 
 <p align="center"><a href="#download"><img src="screens/show/download.png" width="170" alt="Download"></a></p>
 
-<p align="center">Free, for Android 8 and newer</p>
+<p align="center">For Android 8 and newer</p>
 
 <p align="center">
 <img src="screens/show/look-1.png" width="400" alt="Navy with the Lily wallpaper; Green with the Hills wallpaper">

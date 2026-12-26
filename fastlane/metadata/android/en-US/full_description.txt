@@ -1,4 +1,6 @@
-Pixo Home is a retro launcher for Android. It turns your home screen into a calm green LCD, like an old pocket computer: a big digit clock, pixel icons and only what you need.
+Your phone, but calmer. And there's a cat.
+
+Pixo Home turns your home screen into a quiet little pixel world. The cat wakes up as you walk and dances when you play music.
 
 WHAT YOU GET
 • A big clock, the weather with small pixel animations, and your favourite apps
