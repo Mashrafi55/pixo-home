@@ -360,29 +360,11 @@ object Logic {
     fun quietApps(pausedApps: List<String>): Set<String> =
         pausedApps.filter { "/@" !in it && '#' !in it }.map { it.substringBefore('/') }.toSet()
 
-    val HEIGHTS = 120..220
-
-    /**
-     * About how far [steps] is, in tenths of a kilometre or mile. A walking step is about 0.41 of the body's height.
-     */
-    fun distance(steps: Int, heightCm: Int, miles: Boolean): Int =
-        (steps * (heightCm * .41 / 100) / (if (miles) 160.9344 else 100.0)).toInt()
+    /** About how far [steps] is, in tenths of a kilometre or mile. A walking step of a grown-up is about 70 cm. */
+    fun distance(steps: Int, miles: Boolean): Int = (steps * .7 / (if (miles) 160.9344 else 100.0)).toInt()
 
     /** Miles are used on the road in these countries. */
     fun usesMiles(country: String): Boolean = country.uppercase(java.util.Locale.ROOT) in setOf("US", "GB", "LR")
-
-    /** People tell their height in feet and inches in these countries. */
-    fun usesFeet(country: String): Boolean =
-        country.uppercase(java.util.Locale.ROOT) in setOf("BD", "IN", "PK", "NP", "LK", "MM", "PH", "US", "GB", "IE", "CA", "LR")
-
-    private fun inches(cm: Int): Int = Math.round(cm / 2.54).toInt()
-
-    /** 170 cm is 5 feet and 7 inches. */
-    fun feet(cm: Int): Pair<Int, Int> = inches(cm).let { it / 12 to it % 12 }
-
-    /** The height in cm after going [by] inches, or centimetres, up or down. */
-    fun taller(cm: Int, by: Int, feet: Boolean): Int =
-        (if (feet) Math.round((inches(cm) + by) * 2.54).toInt() else cm + by).coerceIn(HEIGHTS)
 
     /** Small, medium or large, as a multiplier. */
     fun scale(size: String?): Float = when (size) {

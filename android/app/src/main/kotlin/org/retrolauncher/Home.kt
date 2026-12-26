@@ -1133,7 +1133,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     private fun distance(n: Int): String {
         if (!act.prefs.showKm) return ""
         val miles = Logic.usesMiles(countryOf(act))
-        val tenths = Logic.distance(n, act.prefs.heightCm, miles)
+        val tenths = Logic.distance(n, miles)
         if (tenths == 0) return ""
         val number = NumberFormat.getInstance().apply {
             maximumFractionDigits = if (tenths < 100) 1 else 0

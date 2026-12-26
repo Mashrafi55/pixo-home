@@ -79,13 +79,10 @@ class Prefs(ctx: Context) {
         get() = sp.getString("pausedApps", null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
         set(v) = sp.edit().putString("pausedApps", v.joinToString("\n")).apply()
 
-    /** The distance beside the steps, worked out from the person's height. */
+    /** The distance beside the steps. */
     var showKm: Boolean
         get() = sp.getBoolean("showKm", true)
         set(v) = sp.edit().putBoolean("showKm", v).apply()
-    var heightCm: Int
-        get() = sp.getInt("heightCm", 170).coerceIn(Logic.HEIGHTS)
-        set(v) = sp.edit().putInt("heightCm", v.coerceIn(Logic.HEIGHTS)).apply()
 
     /** Google's suggestions while typing in the search bar. Off by default: they send what is typed to Google. */
     var suggest: Boolean

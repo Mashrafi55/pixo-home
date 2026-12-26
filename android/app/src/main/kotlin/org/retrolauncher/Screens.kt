@@ -416,7 +416,14 @@ class SetupScreen(act: HomeActivity) : Screen(act) {
                 }
             }
         }
-        if (Steps.available(act)) setting(s(R.string.distance), s(if (act.prefs.showKm) R.string.on else R.string.off)) { act.open(DistanceScreen(act)) { SetupScreen(act) } }
+        if (Steps.available(act)) {
+            lateinit var distance: TextView
+            distance = setting(s(R.string.distance), s(if (act.prefs.showKm) R.string.on else R.string.off)) {
+                act.prefs.showKm = !act.prefs.showKm
+                distance.text = s(if (act.prefs.showKm) R.string.on else R.string.off)
+                act.homeChanged()
+            }
+        }
         setting(s(R.string.edit_home), s(R.string.edit_home_what)) { act.open(EditHomeScreen(act)) { SetupScreen(act) } }
         val open = Logic.parseTasks(act.prefs.text("tasks")).count { !it.done }
         setting(s(R.string.tasks), if (open == 0) "" else s(R.string.tasks_left).format(open)) { act.open(TasksScreen(act)) { SetupScreen(act) } }
