@@ -1,6 +1,6 @@
 # Privacy
 
-Pixo Home has no account, no ads and no tracking. Your settings, tasks and app order stay on your phone, are not copied to an online backup, and are removed when you uninstall it.
+Pixo Home has no account, no ads and no tracking. Your settings, tasks, app order and height (used to estimate the distance you walked) stay on your phone, are not copied to an online backup, and are removed when you uninstall it.
 
 ## What uses the internet
 

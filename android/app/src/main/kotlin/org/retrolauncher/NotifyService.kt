@@ -111,9 +111,13 @@ class NotifyService : NotificationListenerService() {
         val icons = ArrayList<BarIcon>()
         val rank = Ranking()
         val ranks = try { currentRanking } catch (e: RuntimeException) { null }
+        val quietApps = Logic.quietApps(Prefs(this).pausedApps)
         for (n in list.orEmpty()) {
             val note = n.notification
             val x = note.extras
+            // A paused app is kept off home. What is going on right now (a call, an alarm, music, a download, an open bubble) still shows.
+            if (n.packageName in quietApps && !n.isOngoing && note.flags and Notification.FLAG_BUBBLE == 0 &&
+                note.category != Notification.CATEGORY_CALL && note.category != Notification.CATEGORY_ALARM) continue
             val summary = note.flags and Notification.FLAG_GROUP_SUMMARY != 0
             if (n.key !in sigs) sigs[n.key] = sig(n)
             if (n.key !in ready) continue
@@ -238,6 +242,11 @@ class NotifyService : NotificationListenerService() {
         fun markSeen(pkg: String?) {
             for (a in alerts) if (pkg == null || a.pkg == pkg) seen.add(a.key)
             live?.allKeys(pkg)?.let { seen.addAll(it) }
+            live?.recount()
+        }
+
+        /** An app was paused or unpaused: what may be shown has changed. */
+        fun pausesChanged() {
             live?.recount()
         }
 

@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
@@ -18,7 +19,12 @@ import android.graphics.drawable.InsetDrawable
 import android.os.SystemClock
 import android.provider.CalendarContract
 import android.provider.Settings
+import android.telephony.TelephonyManager
+import android.text.SpannableString
 import android.text.TextPaint
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -42,6 +48,8 @@ import kotlin.math.hypot
 private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 private const val STEP_GOAL = 8000
+/** The distance beside the steps, compared to the number itself. */
+private const val SMALL = .68f
 
 /**
  * The home screen: an ordered list of blocks, then the search line.
@@ -725,8 +733,13 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             box.addView(line, 0, lp(MATCH, WRAP))
         }
 
+        /** The value alone, and small softer letters after it ([extra]) that only show when there is room. */
+        private var main = ""
+        var extra = ""
+
         fun show(v: String, s: String, onTap: (() -> Unit)?) {
-            value.text = v
+            main = v
+            if (extra.isEmpty()) value.text = v
             sub.text = s
             fit()
             removeCallbacks(catMoves)
@@ -745,8 +758,22 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             var size = 28f
             while (size > 20f) {
                 paint.textSize = value.textSize * size / shownSize
-                if (paint.measureText(value.text.toString()) <= value.width) break
+                if (paint.measureText(main) <= value.width) break
                 size -= 1f
+            }
+            if (extra.isNotEmpty()) {
+                paint.textSize = value.textSize * size / shownSize
+                val number = paint.measureText(main)
+                paint.textSize *= SMALL
+                paint.typeface = ui.regular
+                val fits = number + paint.measureText(" $extra") + 1 <= value.width
+                val text = SpannableString(if (fits) "$main $extra" else main)
+                if (fits) {
+                    text.setSpan(RelativeSizeSpan(SMALL), main.length, text.length, 0)
+                    text.setSpan(ForegroundColorSpan(ui.pal.mid), main.length, text.length, 0)
+                    text.setSpan(StyleSpan(Typeface.NORMAL), main.length, text.length, 0)
+                }
+                if (value.text.toString() != text.toString()) value.text = text
             }
             if (size == shownSize) return
             value.setTextSize(TypedValue.COMPLEX_UNIT_PX, value.textSize * size / shownSize)
@@ -1083,6 +1110,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     private fun showSteps() {
         showCat()
         if (!has("steps")) return
+        steps.extra = ""
         val open = { openSteps() }
         when {
             !Steps.available(act) -> {
@@ -1095,10 +1123,27 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             }
             else -> {
                 val n = walker.count ?: 0
+                steps.extra = distance(n)
                 steps.show(NumberFormat.getIntegerInstance().format(n), "", open)
                 progress.tenths = (n * 10 / STEP_GOAL).coerceIn(0, 10)
             }
         }
+    }
+
+    /** "3.4 km", "11 km", or nothing before the first steps or when it is switched off. */
+    private fun distance(n: Int): String {
+        if (!act.prefs.showKm) return ""
+        // Many phones are set to American English far away from America, so the SIM card's country goes first.
+        val sim = (act.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager)?.simCountryIso
+        val miles = Logic.usesMiles(if (sim.isNullOrEmpty()) Locale.getDefault().country else sim)
+        val tenths = Logic.distance(n, act.prefs.heightCm, miles)
+        if (tenths == 0) return ""
+        val number = NumberFormat.getInstance().apply {
+            maximumFractionDigits = if (tenths < 100) 1 else 0
+            minimumFractionDigits = maximumFractionDigits
+            roundingMode = java.math.RoundingMode.DOWN
+        }.format(tenths / 10.0)
+        return act.getString(if (miles) R.string.miles else R.string.km, number)
     }
 
     private fun showCat() {

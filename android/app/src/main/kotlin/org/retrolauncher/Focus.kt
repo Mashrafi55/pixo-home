@@ -89,16 +89,84 @@ class FocusScreen(act: HomeActivity) : Screen(act) {
     }
 }
 
-/** Shown instead of an app that Focus pauses. The app opens once the code on the screen has been typed. */
+/** Setup > Distance walked: show it or not, and the height it is worked out from. */
 @SuppressLint("ViewConstructor")
-class PausedScreen(act: HomeActivity, private val e: AppEntry) : Screen(act) {
+class DistanceScreen(act: HomeActivity) : Screen(act) {
+    private val height = ui.label(act, 32f, bold = true)
+
+    init {
+        addView(header(act, ui, R.string.distance), LayoutParams(MATCH, WRAP))
+        addView(note(act, ui, R.string.distance_note).apply { maxLines = 5 }, lp(MATCH, WRAP, top = 8f))
+        addView(rule(act, ui.pal.ink), lp(MATCH, ui.px(2f), top = 12f))
+        val r = row(58f)
+        r.addView(ui.label(act, 28f, act.getString(R.string.distance_show)), lp(0, WRAP, 1f))
+        val sw = plainSwitch()
+        sw.on = act.prefs.showKm
+        r.addView(sw)
+        ui.pressable(r)
+        r.setOnClickListener {
+            sw.on = !sw.on
+            act.prefs.showKm = sw.on
+            act.homeChanged()
+        }
+        addView(r, LayoutParams(MATCH, WRAP))
+        addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
+        val h = row(64f)
+        h.addView(ui.label(act, 28f, act.getString(R.string.your_height)), lp(0, WRAP, 1f))
+        h.addView(step("\u2212", R.string.shorter, -1), LayoutParams(ui.px(48f), ui.px(48f)))
+        height.gravity = Gravity.CENTER
+        h.addView(height, LayoutParams(ui.px(104f), WRAP))
+        h.addView(step("+", R.string.taller, 1), LayoutParams(ui.px(48f), ui.px(48f)))
+        addView(h, LayoutParams(MATCH, WRAP))
+        addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
+        show()
+    }
+
+    private fun show() {
+        height.text = act.getString(R.string.height_cm, act.prefs.heightCm)
+    }
+
+    /** One centimetre a tap; it keeps going while it is held. */
+    private fun step(sign: String, says: Int, by: Int): TextView = ui.label(act, 32f, sign, bold = true).apply {
+        gravity = Gravity.CENTER
+        contentDescription = act.getString(says)
+        background = GradientDrawable().apply {
+            setColor(0)
+            setStroke(ui.px(2f), ui.pal.ink)
+        }
+        isFocusable = true
+        fun go() {
+            act.prefs.heightCm += by
+            act.homeChanged()
+            show()
+        }
+        setOnClickListener { go() }
+        setOnLongClickListener {
+            post(object : Runnable {
+                override fun run() {
+                    if (!isPressed || !isAttachedToWindow) return
+                    go()
+                    postDelayed(this, 80)
+                }
+            })
+            true
+        }
+    }
+}
+
+/**
+ * Shown instead of an app that is paused. With [byHand] it was paused from its menu and is unpaused here;
+ * otherwise Focus pauses it, and it opens once the code on the screen has been typed.
+ */
+@SuppressLint("ViewConstructor")
+class PausedScreen(act: HomeActivity, private val e: AppEntry, byHand: Boolean = false) : Screen(act) {
     private var code = Logic.newCode()
     private val icon = IconView(act, ui, 48f)
     private val shown: TextView = ui.label(act, 60f, bold = true)
     private val hint = ui.label(act, 20f, act.getString(R.string.paused_type), ui.pal.mid)
 
     /** Null when Focus is set to open without a code. */
-    val edit: EditText? = if (act.prefs.focusCode) input(act.getString(R.string.paused_hint)) { typed(it) } else null
+    val edit: EditText? = if (act.prefs.focusCode && !byHand) input(act.getString(R.string.paused_hint)) { typed(it) } else null
 
     init {
         val head = row(56f)
@@ -107,7 +175,7 @@ class PausedScreen(act: HomeActivity, private val e: AppEntry) : Screen(act) {
         head.addView(icon)
         val names = LinearLayout(act).apply { orientation = VERTICAL }
         names.addView(ui.label(act, 32f, e.label, bold = true), LayoutParams(MATCH, WRAP))
-        names.addView(ui.label(act, 20f, act.getString(R.string.paused_by_focus), ui.pal.mid), lp(MATCH, WRAP, top = 4f))
+        names.addView(ui.label(act, 20f, act.getString(if (byHand) R.string.app_paused else R.string.paused_by_focus), ui.pal.mid), lp(MATCH, WRAP, top = 4f))
         head.addView(names, lp(0, WRAP, 1f, left = 16f))
         addView(head, lp(MATCH, WRAP, top = 8f))
 
@@ -128,7 +196,7 @@ class PausedScreen(act: HomeActivity, private val e: AppEntry) : Screen(act) {
             addView(rule(act, ui.pal.ink), LayoutParams(MATCH, ui.px(2f)))
             showCode()
         } else {
-            addView(button(R.string.paused_open, false) { act.openAnyway(e) }, lp(MATCH, ui.px(52f), top = 28f))
+            addView(button(if (byHand) R.string.unpause_app else R.string.paused_open, false) { if (byHand) act.unpauseAndOpen(e) else act.openAnyway(e) }, lp(MATCH, ui.px(52f), top = 28f))
         }
         addView(button(R.string.not_now, true) { act.closeScreen() }, lp(MATCH, ui.px(52f), top = 14f))
     }

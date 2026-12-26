@@ -416,6 +416,7 @@ class SetupScreen(act: HomeActivity) : Screen(act) {
                 }
             }
         }
+        if (Steps.available(act)) setting(s(R.string.distance), s(if (act.prefs.showKm) R.string.on else R.string.off)) { act.open(DistanceScreen(act)) { SetupScreen(act) } }
         setting(s(R.string.edit_home), s(R.string.edit_home_what)) { act.open(EditHomeScreen(act)) { SetupScreen(act) } }
         val open = Logic.parseTasks(act.prefs.text("tasks")).count { !it.done }
         setting(s(R.string.tasks), if (open == 0) "" else s(R.string.tasks_left).format(open)) { act.open(TasksScreen(act)) { SetupScreen(act) } }
@@ -577,6 +578,10 @@ class AppMenu(act: HomeActivity, e: AppEntry, fromHome: Boolean) : FrameLayout(a
             inner.addView(t, LinearLayout.LayoutParams(MATCH, ui.px(52f)))
         }
         item(if (onHome) R.string.remove_home else R.string.add_home) { act.toggleFavourite(e) }
+        if (act.canPause(e) || e.key in act.prefs.pausedApps) {
+            val held = e.key in act.prefs.pausedApps
+            item(if (held) R.string.unpause_app else R.string.pause_app) { act.setPaused(e, !held) }
+        }
         // Only where the icon can be seen.
         if (onHome || act.prefs.listIcons) item(R.string.icon) { act.iconStyle(e) }
         if (e.shortcut != null) {

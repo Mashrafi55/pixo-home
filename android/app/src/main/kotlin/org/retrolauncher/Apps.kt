@@ -230,6 +230,8 @@ class AppRepo private constructor(private val ctx: Context) {
         val keys = apps.filter { it.component.packageName == packageName && it.user == user }.map { it.key }.toSet()
         val focus = prefs.focusApps
         if (focus.any { it in keys }) prefs.focusApps = focus.filter { it !in keys }
+        val held = prefs.pausedApps
+        if (held.any { it in keys }) prefs.pausedApps = held.filter { it !in keys }
         if (styles.keys.none { it in keys }) return
         styles = styles - keys
         prefs.put("iconStyles", Logic.formatStyles(styles))

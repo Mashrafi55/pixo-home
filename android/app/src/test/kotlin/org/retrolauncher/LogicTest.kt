@@ -424,6 +424,26 @@ class LogicTest {
         assertEquals(true, Logic.paused(true, picked, "a", 100, 100))
     }
 
+    @Test fun anAppPausedByHandComesBeforeFocus() {
+        val held = listOf("a/x", "b/y")
+        assertEquals("app", Logic.heldBy(held, "a/x", true))
+        assertEquals("app", Logic.heldBy(held, "b/y", false))
+        assertEquals("focus", Logic.heldBy(held - "a/x", "a/x", true))
+        assertEquals(null, Logic.heldBy(held - "a/x", "a/x", false))
+        assertEquals(setOf("a", "b"), Logic.quietApps(held + "c/@page" + "d/z#10"))
+        assertEquals(emptySet<String>(), Logic.quietApps(emptyList()))
+    }
+
+    @Test fun distanceComesFromStepsAndHeight() {
+        assertEquals(0, Logic.distance(0, 170, false))
+        assertEquals(6, Logic.distance(950, 170, false)) // 662 m
+        assertEquals(112, Logic.distance(16092, 170, false))
+        assertEquals(69, Logic.distance(16092, 170, true))
+        assertEquals(860, Logic.distance(123456, 170, false))
+        assertEquals(true, Logic.distance(16092, 190, false) > Logic.distance(16092, 150, false))
+        assertEquals(listOf(true, true, false, false), listOf("US", "gb", "BD", "").map { Logic.usesMiles(it) })
+    }
+
     @Test fun codesAreReadableAndForgiving() {
         val random = kotlin.random.Random(1)
         val codes = List(200) { Logic.newCode(random) }

@@ -46,6 +46,8 @@ Make it yours:
 - Tap the weather for your phone's own weather app; hold it to change the place
 - A small pixel cat: it yawns, watches a butterfly, plays with yarn and hides in a box as your steps go up, and walks while you walk. Tap it to make it happy, hold and drag it anywhere on home, and pick one animation or all, or switch it off, in **Setup > Animations > Cat**. It stays without steps too
 - Steps from Android's Health Connect, which counts all day by itself (Android 14 and newer, if you allow it), or from the phone's step sensor
+- The distance you walked, small beside the steps: an estimate from your height, in **Setup > Distance walked**
+- **Pause app**: hold an app to pause it. It turns faint and does not open from Pixo Home until you unpause it; the full version also keeps its notifications off home. Links in other apps can still open it
 - Every small animation has its own switch in **Setup > Animations**
 - Tap the small gear in the corner to open **Setup**, and the clock to change its style
 - Hold an app on home and drag it to move it; the blocks move the same way: the small ones (Screen time, Steps, Next event, Holiday, Focus) swap places, all others go up or down. Or use **Setup > Edit home**

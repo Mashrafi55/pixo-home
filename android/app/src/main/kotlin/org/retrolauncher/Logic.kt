@@ -352,6 +352,25 @@ object Logic {
     fun paused(on: Boolean, picked: List<String>, key: String, freeUntil: Long?, now: Long): Boolean =
         on && key in picked && (freeUntil == null || now >= freeUntil)
 
+    /** What stands between a tap and the app: "app" when the app itself is paused, then "focus", or null when it just opens. */
+    fun heldBy(pausedApps: List<String>, key: String, focus: Boolean): String? =
+        if (key in pausedApps) "app" else if (focus) "focus" else null
+
+    /** The apps whose notifications are kept off home. Keys are "package/screen"; an icon added from a website is not the browser, and a work copy ("#") is not the personal app. */
+    fun quietApps(pausedApps: List<String>): Set<String> =
+        pausedApps.filter { "/@" !in it && '#' !in it }.map { it.substringBefore('/') }.toSet()
+
+    val HEIGHTS = 120..220
+
+    /**
+     * About how far [steps] is, in tenths of a kilometre or mile. A walking step is about 0.41 of the body's height.
+     */
+    fun distance(steps: Int, heightCm: Int, miles: Boolean): Int =
+        (steps * (heightCm * .41 / 100) / (if (miles) 160.9344 else 100.0)).toInt()
+
+    /** Miles are used on the road in these countries. */
+    fun usesMiles(country: String): Boolean = country.uppercase(java.util.Locale.ROOT) in setOf("US", "GB", "LR")
+
     /** Small, medium or large, as a multiplier. */
     fun scale(size: String?): Float = when (size) {
         "s" -> .85f

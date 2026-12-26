@@ -464,11 +464,32 @@ class HomeActivity : Activity() {
 
     // ---- actions
 
-    /** Opens an app, or the pause screen first if Focus holds it back. */
+    /** Opens an app, or the pause screen first if it is paused or Focus holds it back. */
     fun launch(e: AppEntry) {
-        if (Logic.paused(prefs.focusOn, prefs.focusApps, e.key, freeUntil[e.key], SystemClock.elapsedRealtime())) {
-            open(PausedScreen(this, e), (screen as? AllAppsScreen)?.place())
-        } else openNow(e)
+        val focus = Logic.paused(prefs.focusOn, prefs.focusApps, e.key, freeUntil[e.key], SystemClock.elapsedRealtime())
+        when (Logic.heldBy(prefs.pausedApps, e.key, focus)) {
+            "app" -> open(PausedScreen(this, e, byHand = true), (screen as? AllAppsScreen)?.place())
+            "focus" -> open(PausedScreen(this, e), (screen as? AllAppsScreen)?.place())
+            else -> openNow(e)
+        }
+    }
+
+    /** Phone and messages always open, and a website's icon has no pause of its own. */
+    fun canPause(e: AppEntry): Boolean = e.shortcut == null && e.component.packageName !in repo.essential
+
+    fun setPaused(e: AppEntry, on: Boolean) {
+        prefs.pausedApps = if (on) (prefs.pausedApps + e.key).distinct() else prefs.pausedApps - e.key
+        NotifyService.pausesChanged()
+        home.onApps()
+        screen?.onIcons()
+    }
+
+    /** From the pause screen: the app is free again and opens, unless Focus still wants its code. */
+    fun unpauseAndOpen(e: AppEntry) {
+        setPaused(e, false)
+        parent = null
+        closeScreen()
+        launch(e)
     }
 
     /** Got past the pause screen: open the app, and leave it free for a few minutes. */
@@ -479,8 +500,8 @@ class HomeActivity : Activity() {
         openNow(e)
     }
 
-    /** Apps that Focus pauses are drawn faint. */
-    fun fade(e: AppEntry): Float = if (prefs.focusOn && e.key in prefs.focusApps) .35f else 1f
+    /** Paused apps, by hand or by Focus, are drawn faint. */
+    fun fade(e: AppEntry): Float = if (e.key in prefs.pausedApps || (prefs.focusOn && e.key in prefs.focusApps)) .35f else 1f
 
     fun setFocus(on: Boolean) {
         prefs.focusOn = on
