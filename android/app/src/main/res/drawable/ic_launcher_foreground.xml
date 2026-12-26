@@ -1,10 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The cat of home inside a small game console, 19 by 21 pixels. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
+        android:fillColor="#D3DFF0"
+        android:pathData="M33.6,28.8H74.4V31.2H33.6zM31.2,31.2H76.8V74.4H31.2z" />
+    <path
+        android:fillColor="#A3B2CC"
+        android:pathData="M31.2,74.4H76.8V76.8H31.2zM33.6,76.8H74.4V79.2H33.6z" />
+    <path
+        android:fillColor="#111B30"
+        android:pathData="M36,33.6H72V36H36zM36,36H38.4V60H36zM69.6,36H72V60H69.6zM36,60H72V62.4H36zM40.8,64.8H43.2V67.2H40.8zM67.2,64.8H72V69.6H67.2zM38.4,67.2H45.6V69.6H38.4zM57.6,67.2H62.4V72H57.6zM40.8,69.6H43.2V72H40.8z" />
+    <path
         android:fillColor="#C3CCAA"
-        android:pathData="M42.48,33.40L46.35,37.27L61.65,37.27L65.52,33.40L61.65,29.53L46.35,29.53zM66.90,34.78L63.03,38.65L63.03,51.38L66.90,55.25L70.77,51.38L70.77,38.65zM41.10,58.00L37.23,61.87L37.23,74.60L41.10,78.47L44.97,74.60L44.97,61.87zM41.10,34.78L37.23,38.65L37.23,51.38L41.10,55.25L44.97,51.38L44.97,38.65zM42.48,56.62L46.35,60.49L61.65,60.49L65.52,56.62L61.65,52.75L46.35,52.75z" />
+        android:pathData="M38.4,36H69.6V60H38.4z" />
+    <path
+        android:fillColor="#1C2416"
+        android:pathData="M43.2,38.4H45.6V40.8H43.2zM62.4,38.4H64.8V40.8H62.4zM40.8,40.8H48V43.2H40.8zM60,40.8H67.2V43.2H60zM40.8,43.2H50.4V45.6H40.8zM57.6,43.2H67.2V45.6H57.6zM40.8,45.6H67.2V48H40.8zM40.8,48H45.6V52.8H40.8zM50.4,48H57.6V52.8H50.4zM62.4,48H67.2V52.8H62.4zM40.8,52.8H52.8V55.2H40.8zM55.2,52.8H67.2V55.2H55.2zM40.8,55.2H67.2V57.6H40.8zM43.2,57.6H64.8V60H43.2z" />
 </vector>

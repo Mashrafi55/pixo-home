@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <color name="ground">#C3CCAA</color>
-    <!-- The app logo sits on the dark ("night") colour. -->
-    <color name="logo_ground">#1D211B</color>
+    <!-- The app logo sits on the dark blue ("navy") colour. -->
+    <color name="logo_ground">#111B30</color>
     <color name="ink">#1C2416</color>
     <style name="Launcher" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/ground</item>
