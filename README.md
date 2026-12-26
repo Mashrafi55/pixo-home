@@ -4,7 +4,9 @@
 
 <p align="center">A calm, minimalist home screen for Android, drawn in pixels like an old LCD.<br>Only 0.3 MB. No ads, no account, no tracking.</p>
 
-<p align="center"><b><a href="https://github.com/Mashrafi55/pixo-home/releases">Download</a></b> · <a href="#install">How to install</a> · Android 8 and newer</p>
+<p align="center"><a href="https://github.com/Mashrafi55/pixo-home/releases/download/v0.2.5/Pixo-Home-Light-0.2.5.apk"><img src="screens/show/download.png" width="260" alt="Download Pixo Home"></a></p>
+
+<p align="center">Free, for Android 8 and newer · <a href="#install">How to install</a> · <a href="https://github.com/Mashrafi55/pixo-home/releases/download/v0.2.5/Pixo-Home-Full-0.2.5.apk">Full version</a></p>
 
 <p align="center">
 <img src="screens/show/look-1.png" width="400" alt="Navy with the Lily wallpaper; Green with the Hills wallpaper">
@@ -103,7 +105,9 @@ The animations take turns, and all of them stop when home is not on the screen. 
 
 This is an early **test version**, tried on a Pixel 7 and emulators, and an earlier version on a Redmi 15.
 
-1. Download **Pixo-Home-Light** (an APK, the Android app file) from [Releases](https://github.com/Mashrafi55/pixo-home/releases) and open it. Android asks once to allow installing from there. If Play Protect says it has not seen the app before, let it scan the app, then install.
+<p align="center"><a href="https://github.com/Mashrafi55/pixo-home/releases/download/v0.2.5/Pixo-Home-Light-0.2.5.apk"><img src="screens/show/download.png" width="260" alt="Download Pixo Home"></a></p>
+
+1. Tap the button and open the file. Android asks once to allow installing from your browser. If Play Protect says it has not seen the app before, let it scan the app, then install.
 2. Press the Home button and choose **Pixo Home**.
 
 | | Light | Full |
@@ -111,6 +115,9 @@ This is an early **test version**, tried on a Pixel 7 and emulators, and an earl
 | Everything else on this page | Yes | Yes |
 | Notifications, icon numbers, music | No | Yes |
 | Double tap to lock | No | Yes |
+| | [Download Light](https://github.com/Mashrafi55/pixo-home/releases/download/v0.2.5/Pixo-Home-Light-0.2.5.apk) | [Download Full](https://github.com/Mashrafi55/pixo-home/releases/download/v0.2.5/Pixo-Home-Full-0.2.5.apk) |
+
+The button gives you Light, the right one for most phones. All versions are under [Releases](https://github.com/Mashrafi55/pixo-home/releases).
 
 **Why two?** On some phones Google Play Protect blocks every app from a browser that can ask for notification access or accessibility ("App blocked to protect your device"). The light version has neither. You can install one over the other at any time and keep your set-up.
 

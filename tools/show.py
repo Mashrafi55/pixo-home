@@ -203,6 +203,30 @@ def walls():
         card(f"walls-{n // 3 + 1}", parts, 432)
 
 
+def button():
+    """The download button: a pixel arrow and one word, with stepped corners and a shadow like a key of the old LCD games."""
+    ground, ink = INK["green"]
+    z, w, h = 8, 104, 27  # one pixel is z dots
+    im = Image.new("RGBA", (w * z, h * z))
+    d = ImageDraw.Draw(im)
+
+    def box(x, y, bw, bh, c):
+        d.rectangle((x * z, y * z, (x + bw) * z - 1, (y + bh) * z - 1), fill=c)
+
+    def key(y, c, by=0):
+        box(by + 2, y + by, w - 2 * by - 4, 24 - 2 * by, c)
+        box(by, y + by + 2, w - 2 * by, 20 - 2 * by, c)
+        box(by + 1, y + by + 1, w - 2 * by - 2, 22 - 2 * by, c)
+    key(3, "#7E8A66")
+    key(0, ink)
+    key(0, ground, 2)
+    for y, (x, n) in enumerate([(5, 3)] * 5 + [(2, 9), (3, 7), (4, 5), (5, 3), (6, 1)]):
+        box(8 + x, 5 + y, n, 1, ink)
+    box(9, 17, 11, 2, ink)
+    d.text((60 * z, 12 * z), "Download", ink, ImageFont.truetype(FONT, 17 * z), anchor="mm")
+    im.save(OUT / "download.png", optimize=True)
+
+
 # ---------------------------------------------------------------- films
 
 def film(name, seconds, colour, text, action="", crop=(0, 0, 1080, 2400), fps=12, width=400):
@@ -276,7 +300,11 @@ FILMS = {"cat-story": cat_story, "cat-walk": cat_walk, "cat-tap": cat_tap, "cat-
 def main():
     names = sys.argv[1:]
     if "--list" in names:
-        return print(*CARDS, "walls", *FILMS)
+        return print("button", *CARDS, "walls", *FILMS)
+    if not names or "button" in names:
+        button()
+    if names == ["button"]:
+        return
     # A quiet phone: gestures, a normal battery, no banners, and nothing in the notifications until messages() is called.
     sh("cmd overlay enable com.android.internal.systemui.navbar.gestural; cmd notification set_dnd off; dumpsys battery unplug; dumpsys battery set level 82; "
        "settings put global heads_up_notifications_enabled 0; settings put secure lockscreen_use_double_line_clock 0; locksettings set-disabled false; pm grant %s android.permission.READ_CALENDAR; " % PKG + QUIET)
