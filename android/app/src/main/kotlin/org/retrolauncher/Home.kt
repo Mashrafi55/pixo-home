@@ -458,7 +458,6 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             it.height = h
             it.topMargin = top
         }
-        val was = moved.isNotEmpty()
         for ((v, _, _) in moved) (v.parent as? View)?.let {
             if (it !== alerts && it !== favourites && it !== upcoming) return@let
             v.forceLayout()
@@ -466,7 +465,9 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         }
         moved.clear()
         moreBox.layoutParams.height = 0
-        if (was || next != null) again()
+        // Always: Android remembers the scroll view's size for a room it had before, and would then leave the blocks
+        // inside as they were for another room (the bar with the buttons comes and goes while apps are switched).
+        again()
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
 
         next = null
