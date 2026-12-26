@@ -47,8 +47,8 @@ Make it yours:
 - A small pixel cat: it yawns, watches a butterfly, plays with yarn and hides in a box as your steps go up, and walks while you walk. Tap it to make it happy, hold and drag it anywhere on home, and pick one animation or all, or switch it off, in **Setup > Animations > Cat**. It stays without steps too
 - Steps from Android's Health Connect, which counts all day by itself (Android 14 and newer, if you allow it), or from the phone's step sensor
 - Every small animation has its own switch in **Setup > Animations**
-- Hold the clock to open **Setup** (it is also in All apps)
-- Hold an app on home and drag it to move it; hold Screen time, Steps, Next event, Holiday or Focus and drag it onto another one to swap them; all blocks move in **Setup > Edit home**
+- Tap the small gear in the corner to open **Setup**, and the clock to change its style
+- Hold an app on home and drag it to move it; the blocks move the same way: the small ones (Screen time, Steps, Next event, Holiday, Focus) swap places, all others go up or down. Or use **Setup > Edit home**
 - One search bar for apps and the web
 - Optional blocks: music and notifications (full version), events, holidays, screen time, steps, tasks, month
 - Websites and other shortcuts from "Add to Home screen"

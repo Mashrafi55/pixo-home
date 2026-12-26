@@ -763,9 +763,13 @@ object Logic {
         return move(out, at, if (small >= 0) small + 1 else apps)
     }
 
-    /** The clock and the weather stay at the top: whatever was put above them comes right after them. */
-    fun headFirst(list: List<Pair<String, Boolean>>): List<Pair<String, Boolean>> =
-        list.sortedBy { if (it.first == "clock" || it.first == "weather") 0 else 1 }
+    /** Puts [block] right before [before], or right after [after] when there is nothing to put it before. */
+    fun moveBlock(list: List<Pair<String, Boolean>>, block: String, before: String?, after: String?): List<Pair<String, Boolean>> {
+        val it = list.firstOrNull { it.first == block } ?: return list
+        val rest = list - it
+        val at = if (before != null) rest.indexOfFirst { it.first == before } else rest.indexOfFirst { it.first == after }.let { if (it < 0) -1 else it + 1 }
+        return if (at < 0) list else rest.subList(0, at) + it + rest.subList(at, rest.size)
+    }
 
     /** Two blocks trade places. */
     fun swapBlocks(list: List<Pair<String, Boolean>>, a: String, b: String): List<Pair<String, Boolean>> {

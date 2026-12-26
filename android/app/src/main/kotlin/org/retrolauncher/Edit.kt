@@ -61,7 +61,7 @@ class EditHomeScreen(act: HomeActivity) : Screen(act) {
     private val rowHeight = ui.px(46f)
     private val list = DragRows(act, ui, rowHeight) { from, to ->
         if (from != to) {
-            blocks = Logic.headFirst(Logic.move(blocks, from, to))
+            blocks = Logic.move(blocks, from, to)
             save()
         }
         rebuild()

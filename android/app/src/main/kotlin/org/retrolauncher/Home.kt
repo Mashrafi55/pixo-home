@@ -7,7 +7,12 @@ import android.content.ComponentName
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.os.SystemClock
@@ -16,8 +21,10 @@ import android.provider.Settings
 import android.text.TextPaint
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -113,7 +120,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     private var loadedAt = 0L
     private var shownDay = -1
-    private var downX = 0f
+    private var downX = -1f
     private var downY = 0f
     private var swiped = false
 
@@ -131,6 +138,8 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     /** The first small block that is alone in its row: the other half is empty. */
     private var lone: View? = null
     private val pet = Pet(act, ui, this, scroll, column, find, if (has("steps")) steps.box else null, { lone }) { i -> parts.lastOrNull { it.second <= i }?.first }
+    private val gear = FrameLayout(act)
+    private var allRow: View? = null
     private val moreRow = row(MORE).apply { gravity = Gravity.CENTER }
     private val moreText = ui.label(act, 20f, "", ui.pal.mid)
     private val edge = rule(act, ui.pal.mid)
@@ -171,14 +180,20 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         ui.pressable(all)
         all.setOnClickListener { act.open(AllAppsScreen(act)) }
         addView(all, LayoutParams(MATCH, WRAP))
-        pet.below = listOf(moreRow, find, all)
+        pet.below = listOf(moreRow, find, all, gear)
+        allRow = all
         addView(pet.view, LayoutParams(0, 0)) // takes no room; it is laid out by itself, above everything
 
-        // Only the clock opens Setup when held: holding the bottom of the screen belongs to the phone (Circle to Search).
-        clock.setOnLongClickListener {
-            act.open(SetupScreen(act))
-            true
-        }
+        // Setup is one tap away, small and out of the way in the corner.
+        gear.addView(IconView(act, ui, 20f).apply {
+            set("gear", "")
+            tint(ui.pal.mid, ui.pal.ground)
+        }, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
+        gear.contentDescription = act.getString(R.string.setup)
+        ui.pressable(gear)
+        gear.setOnClickListener { act.open(SetupScreen(act)) }
+        addView(gear, LayoutParams(0, 0)) // laid out by itself, like the cat
+        clipToPadding = false // the corner and the cat's places at the sides lie in the margin
         // Two quick taps on an empty part lock the phone, if that is switched on.
         var tapped = 0L
         val tap = OnClickListener {
@@ -191,6 +206,14 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         for (v in listOf(this, column, clock)) {
             v.isSoundEffectsEnabled = false
             v.setOnClickListener(tap)
+        }
+        // The time itself opens the clock styles; beside it is as empty as anywhere else.
+        clock.setOnClickListener {
+            val (from, to) = clock.drawn()
+            val x = downX - paddingLeft
+            val near = ui.px(12f)
+            if (downX < 0 || x > from - near && x < to + near) act.open(ClockScreen(act)) else tap.onClick(clock)
+            downX = -1f // a screen reader taps without a finger
         }
         tick()
     }
@@ -293,7 +316,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         }
         showWeather()
         showFocus()
-        showData(HomeData())
+        showData(latest ?: HomeData()) // what was known a moment ago, so that nothing flashes
         showSteps()
         showTasks()
         showMusic()
@@ -476,6 +499,15 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
+        allRow?.let {
+            // In the corner of the screen, level with "All apps". The place to tap is bigger than the picture.
+            val size = ui.px(44f)
+            val right = width - (paddingRight - ui.side - ui.px(28f)).coerceAtLeast(0) - ui.px(2f)
+            val top = (it.top + it.bottom - size) / 2
+            val spec = MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY)
+            gear.measure(spec, spec)
+            gear.layout(right - size, top, right, top + size)
+        }
         pet.place()
         post { showMore() } // changing a text during the layout itself would be lost
     }
@@ -810,11 +842,6 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         }
         ui.pressable(wx)
         wx.setOnClickListener { openWeather() }
-        // The place is also in Setup.
-        wx.setOnLongClickListener {
-            act.open(PlaceScreen(act))
-            true
-        }
         return wx
     }
 
@@ -962,6 +989,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     }
 
     private fun showData(d: HomeData) {
+        if (d.loaded) latest = d
         holidayDay = if (d.calendarAllowed && d.holidayTitle != null) Blocks.startOfDay(d.holidayTime) else 0L
         showDate()
         val askCalendar = { act.ask(Manifest.permission.READ_CALENDAR) }
@@ -1154,6 +1182,178 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     // ---- moving an app: hold it, then drag
 
+    // ---- moving the big blocks
+
+    /** A block, or all small blocks (or apps) that belong together, from [first] to [last]; places inside the column. */
+    private class Part(val first: String, val last: String, val top: Int, val bottom: Int, val views: List<View>)
+
+    /** What can be seen on home from top to bottom; a block without anything to show now is left out. */
+    private fun units(): List<Part> {
+        val out = ArrayList<Part>()
+        var k = 0
+        while (k < parts.size) {
+            val (first, start) = parts[k++]
+            if (first in Logic.SMALL) while (k < parts.size && parts[k].first in Logic.SMALL) k++
+            val end = if (k < parts.size) parts[k].second else column.childCount
+            val seen = (start until end).map { column.getChildAt(it) }.filter { it.visibility == VISIBLE && it !is Space && it.height > 0 }
+            val views = seen.filter { it.javaClass != View::class.java } // without the lines
+            if (views.isEmpty()) continue
+            var last = blocks.indexOf(first)
+            if (first in Logic.SMALL) while (blocks.getOrNull(last + 1) in Logic.SMALL) last++
+            out += Part(first, blocks[last], views.minOf { it.top }, seen.maxOf { it.bottom }, views)
+        }
+        return out
+    }
+
+    private var carry: Carry? = null
+    private var holdX = 0f
+    private var holdY = 0f
+    private val hold = Runnable {
+        if (carry != null || lifted != null || drag != null) return@Runnable
+        scroll.getLocationOnScreen(spot)
+        val y = (holdY - spot[1]).toInt() + scroll.scrollY
+        val all = units()
+        val i = all.indexOfFirst { y >= it.top && y < it.bottom }
+        val p = all.getOrNull(i) ?: return@Runnable
+        if (p.first == "apps" || p.first in Logic.SMALL) return@Runnable // these have their own way
+        carry = Carry(all, i, holdY)
+    }
+    private val spot = IntArray(2)
+    private val slop = ViewConfiguration.get(act).scaledTouchSlop
+
+    /** Waits for a finger that rests on a big block, and then gives everything it does to that block. */
+    private fun held(ev: MotionEvent): Boolean {
+        carry?.let {
+            it.event(ev)
+            return true
+        }
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                holdX = ev.rawX
+                holdY = ev.rawY
+                removeCallbacks(hold)
+                val cat = pet.view
+                val onCat = cat.visibility == VISIBLE && ev.x >= cat.left && ev.x < cat.right && ev.y >= cat.top && ev.y < cat.bottom
+                if (ev.y >= scroll.top && ev.y < scroll.bottom && !onCat) postDelayed(hold, ViewConfiguration.getLongPressTimeout().toLong())
+            }
+            MotionEvent.ACTION_MOVE -> if (abs(ev.rawX - holdX) > slop || abs(ev.rawY - holdY) > slop) removeCallbacks(hold)
+            else -> removeCallbacks(hold)
+        }
+        return false
+    }
+
+    override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
+        if (disallowIntercept) removeCallbacks(hold) // something else follows the finger now
+        super.requestDisallowInterceptTouchEvent(disallowIntercept)
+    }
+
+    /** A big block that was held. A picture of it follows the finger, and a thick line shows where it would go. */
+    private inner class Carry(private val all: List<Part>, private val from: Int, private val startY: Float) {
+        private val part = all[from]
+        private val room = ui.px(12f)
+        private val pad = ui.px(4f)
+        private val tall = part.views.maxOf { it.bottom } - part.top
+        private val picture: BitmapDrawable
+        private val line = ColorDrawable(ui.pal.ink)
+        /** Where it would go: 0 is above everything, 1 under the first block, and so on. */
+        private var to = from
+        private var moving = false
+        private var rawY = startY
+        private val startTop = scroll.top + part.top - scroll.scrollY - pad
+        private val edge = EdgeScroll(scroll, ui.px(56f), { way ->
+            if (way < 0) scroll.scrollY > 0 else scroll.scrollY + scroll.height < column.height
+        }) { follow() }
+
+        init {
+            act.keepTouch()
+            for (v in part.views) v.isPressed = false
+            val b = Bitmap.createBitmap(column.width + 2 * room, tall + 2 * pad, Bitmap.Config.ARGB_8888)
+            val c = Canvas(b)
+            c.drawColor(ui.pal.ground)
+            for (v in part.views) {
+                c.save()
+                c.translate((room + v.left).toFloat(), (pad + v.top - part.top).toFloat())
+                v.draw(c)
+                c.restore()
+            }
+            val frame = Paint().apply {
+                style = Paint.Style.STROKE
+                strokeWidth = ui.px(2f).toFloat()
+                color = ui.pal.ink
+            }
+            val half = frame.strokeWidth / 2
+            c.drawRect(half, half, b.width - half, b.height - half, frame)
+            picture = BitmapDrawable(resources, b)
+            for (v in part.views) v.alpha = .25f
+            overlay.add(picture)
+            overlay.add(line) // above the picture, which lies under the finger just like it
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            follow()
+        }
+
+        fun event(ev: MotionEvent) {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    rawY = ev.rawY
+                    if (abs(rawY - startY) > slop || abs(ev.rawX - holdX) > slop) moving = true
+                    if (!moving) return
+                    follow()
+                    edge.finger(rawY)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> end(ev.actionMasked == MotionEvent.ACTION_UP)
+            }
+        }
+
+        /** The middle of the free place before block [i], in the column. */
+        private fun gap(i: Int): Int = when (i) {
+            0 -> all[0].top - ui.px(4f)
+            all.size -> all.last().bottom + ui.px(4f)
+            else -> (all[i - 1].bottom + all[i].top) / 2
+        }
+
+        private fun follow() {
+            getLocationOnScreen(spot)
+            // It rises above the finger in the first few steps, so that the line can be seen under it.
+            val rise = (startTop + picture.bitmap.height - (startY - spot[1]) + ui.px(10f)) * (abs(rawY - startY) / ui.px(40f)).coerceAtMost(1f)
+            val top = (startTop + rawY - startY - rise).toInt()
+            picture.setBounds(paddingLeft - room, top, paddingLeft + column.width + room, top + picture.bitmap.height)
+            scroll.getLocationOnScreen(spot)
+            val y = (rawY - spot[1]).toInt() + scroll.scrollY
+            to = if (!moving || y >= part.top && y < part.bottom) from else (0..all.size).minByOrNull { abs(gap(it) - y) } ?: from
+            if (stays) line.setBounds(0, 0, 0, 0) else {
+                val at = (gap(to) - scroll.scrollY).coerceIn(0, scroll.height) + scroll.top
+                line.setBounds(paddingLeft - room, at - ui.px(2f), paddingLeft + column.width + room, at + ui.px(2f))
+            }
+            invalidate()
+        }
+
+        private val stays: Boolean get() = to == from || to == from + 1
+
+        private fun end(done: Boolean) {
+            edge.stop()
+            overlay.remove(line)
+            overlay.remove(picture)
+            for (v in part.views) v.alpha = 1f
+            carry = null
+            if (!done) return
+            if (!moving) {
+                // Held and let go: as it always was.
+                if (part.first == "clock") act.open(SetupScreen(act)) else if (part.first == "weather") act.open(PlaceScreen(act))
+                return
+            }
+            if (stays) return
+            val list = Logic.parseBlocks(act.prefs.text("blocks"), layout)
+            act.prefs.put("blocks", Logic.formatBlocks(Logic.moveBlock(list, part.first, all.getOrNull(to)?.first, all.last().last)))
+            val y = scroll.scrollY
+            post { act.rebuildHome(y) } // not while this touch is still being handled
+        }
+    }
+
+    /** Goes back to where home was scrolled to before it was built again. */
+    fun scrollTo(y: Int) {
+        if (y > 0) scroll.post { scroll.scrollTo(0, y) }
+    }
+
     // ---- moving the small blocks
 
     private var lifted: Lift? = null
@@ -1219,7 +1419,6 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         /** Lets the frame stand out at the sides, but not at the top or bottom, where scrolled blocks must stay hidden. */
         private fun free(on: Boolean) {
             clipChildren = !on
-            clipToPadding = !on
             scroll.clipChildren = !on
             (box.parent as ViewGroup).clipChildren = !on
             val side = ui.px(24f)
@@ -1506,6 +1705,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             MotionEvent.ACTION_MOVE -> if (!swiped && downY - ev.y > ui.px(64f) && abs(ev.x - downX) < downY - ev.y) {
                 swiped = true
                 cancelLongPress()
+                removeCallbacks(hold)
                 act.open(AllAppsScreen(act))
                 return true
             }
@@ -1513,16 +1713,17 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         return false
     }
 
-    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = swipe(ev) || super.onInterceptTouchEvent(ev)
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = held(ev) || swipe(ev) || super.onInterceptTouchEvent(ev)
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (swipe(event)) return true
+        if (held(event) || swipe(event)) return true
         return super.onTouchEvent(event)
     }
 
     companion object {
         const val MAX_FAVOURITES = 12
+        private var latest: HomeData? = null
         private const val MORE = 32f
         private const val DOUBLE_TAP = 400L
         /** How long a small block takes to its new place. */

@@ -449,7 +449,7 @@ class HomeActivity : Activity() {
         homeDirty = true
     }
 
-    private fun rebuildHome() {
+    fun rebuildHome(scrolled: Int = 0) {
         homeDirty = false
         home.shown(false)
         root.removeView(home)
@@ -459,6 +459,7 @@ class HomeActivity : Activity() {
         home.onApps()
         home.refresh(true)
         home.shown(true)
+        home.scrollTo(scrolled)
     }
 
     // ---- actions
