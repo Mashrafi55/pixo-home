@@ -203,10 +203,10 @@ def walls():
         card(f"walls-{n // 3 + 1}", parts, 432)
 
 
-def button():
-    """The download button: a pixel arrow and one word, with stepped corners and a shadow like a key of the old LCD games."""
-    ground, ink = INK["green"]
-    z, w, h = 8, 104, 27  # one pixel is z dots
+def button(name, word, w, colour):
+    """A download button: a pixel arrow and one word, with stepped corners and a shadow like a key of the old LCD games."""
+    ground, ink = INK[colour]
+    z, h = 6, 27  # one pixel is z dots
     im = Image.new("RGBA", (w * z, h * z))
     d = ImageDraw.Draw(im)
 
@@ -217,14 +217,16 @@ def button():
         box(by + 2, y + by, w - 2 * by - 4, 24 - 2 * by, c)
         box(by, y + by + 2, w - 2 * by, 20 - 2 * by, c)
         box(by + 1, y + by + 1, w - 2 * by - 2, 22 - 2 * by, c)
-    key(3, "#7E8A66")
+    key(3, "#7E8A66" if colour == "green" else "#7A8AA8")
+    if colour == "navy":
+        ground, ink = ink, ground
     key(0, ink)
     key(0, ground, 2)
     for y, (x, n) in enumerate([(5, 3)] * 5 + [(2, 9), (3, 7), (4, 5), (5, 3), (6, 1)]):
         box(8 + x, 5 + y, n, 1, ink)
     box(9, 17, 11, 2, ink)
-    d.text((60 * z, 12 * z), "Download", ink, ImageFont.truetype(FONT, 17 * z), anchor="mm")
-    im.save(OUT / "download.png", optimize=True)
+    d.text(((w + 16) * z // 2, 12 * z), word, ink, ImageFont.truetype(FONT, 17 * z), anchor="mm")
+    im.save(OUT / f"{name}.png", optimize=True)
 
 
 # ---------------------------------------------------------------- films
@@ -302,7 +304,9 @@ def main():
     if "--list" in names:
         return print("button", *CARDS, "walls", *FILMS)
     if not names or "button" in names:
-        button()
+        button("download", "Download", 104, "green")
+        button("get-light", "Light", 76, "green")
+        button("get-full", "Full", 76, "navy")
     if names == ["button"]:
         return
     # A quiet phone: gestures, a normal battery, no banners, and nothing in the notifications until messages() is called.
