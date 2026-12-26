@@ -238,6 +238,8 @@ class HomeData {
     var holidayDays: Set<Int> = emptySet()
     /** The next few things from the calendar, events and holidays together. */
     var upcoming: List<Upcoming> = emptyList()
+    /** False for the empty one that home starts with. */
+    var loaded = false
     var usageAllowed = false
     /** Minutes per day for the last seven days; the last entry is today. */
     var screenDays = IntArray(7)
@@ -266,6 +268,7 @@ object Blocks {
         val app = ctx.applicationContext
         Thread({
             val d = HomeData()
+            d.loaded = true
             try {
                 d.calendarAllowed = calendarAllowed(app)
                 if (d.calendarAllowed && calendar) calendar(app, d)
@@ -329,7 +332,8 @@ object Blocks {
                 }
                 val ahead = if (allDay) begin >= today else begin > now
                 if (!ahead) continue
-                if (upcoming.size < 3 && begin < today + 30 * DAY) upcoming.add(Upcoming(title, begin, allDay))
+                // More than are shown: some may already be in another block.
+                if (upcoming.size < 12 && begin < today + 30 * DAY) upcoming.add(Upcoming(title, begin, allDay))
                 if (holiday) {
                     if (d.holidayTitle == null) {
                         d.holidayTitle = title

@@ -622,6 +622,20 @@ object Logic {
         }
     }
 
+    /** The same for one event in two calendars, or written a little differently: its name on its day. */
+    fun eventKey(title: String, day: Long): String = title.lowercase().filterNot { it.isWhitespace() } + "|" + day
+
+    /**
+     * Home says every event only once. [event] and [holiday] are what those two blocks show, or null if they are off or
+     * empty. The list under the calendar ([list] = it is switched on) takes the next [room] things after them. The second
+     * value is whether the holiday and alarm line may still name the holiday [next].
+     */
+    fun <T> showOnce(coming: List<T>, key: (T) -> String, event: String?, holiday: String?, next: String?, list: Boolean, room: Int = 2): Pair<List<T>, Boolean> {
+        val said = setOfNotNull(event, holiday)
+        val rest = if (list) coming.filter { key(it) !in said }.distinctBy(key).take(room) else emptyList()
+        return rest to (next != null && next !in said && rest.none { key(it) == next })
+    }
+
     /** Something on home that the cat must not cover. */
     class Box(val left: Int, val top: Int, val right: Int, val bottom: Int)
 

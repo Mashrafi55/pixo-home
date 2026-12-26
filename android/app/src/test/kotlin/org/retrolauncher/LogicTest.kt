@@ -483,6 +483,28 @@ class LogicTest {
         assertEquals(Logic.BLOCKS.sorted(), old.map { it.first }.sorted())
     }
 
+    @Test fun everyEventIsSaidOnce() {
+        val boxing = Logic.eventKey("Boxing Day", 26)
+        val birthday = Logic.eventKey("Mushfiq's birthday", 27)
+        val eve = Logic.eventKey("New Year's Eve", 31)
+        val lesson = Logic.eventKey("Class", 28)
+        val later = Logic.eventKey("Class", 35)
+        val coming = listOf(boxing, Logic.eventKey("boxing  day ", 26), birthday, lesson, eve, later)
+        fun once(event: Boolean, holiday: Boolean, list: Boolean, all: List<String> = coming) =
+            Logic.showOnce(all, { it }, if (event) birthday else null, if (holiday) boxing else null, boxing, list)
+        assertEquals(listOf(lesson, eve) to false, once(true, true, true))
+        assertEquals(listOf(boxing, lesson) to false, once(true, false, true))
+        assertEquals(listOf(birthday, lesson) to false, once(false, true, true))
+        assertEquals(listOf(boxing, birthday) to false, once(false, false, true)) // the list alone, a double holiday once
+        assertEquals(emptyList<String>() to true, once(true, false, false)) // only the line can name it
+        assertEquals(emptyList<String>() to false, once(false, true, false))
+        assertEquals(emptyList<String>() to true, once(false, false, false))
+        assertEquals(emptyList<String>() to false, once(true, true, true, listOf(boxing, birthday)))
+        assertEquals(listOf(lesson, later) to false, once(true, true, true, listOf(boxing, birthday, lesson, later))) // weekly
+        assertEquals(listOf(birthday, lesson) to true, once(false, false, true, listOf(birthday, lesson, eve))) // too far down for the list
+        assertEquals(emptyList<String>() to false, Logic.showOnce(emptyList<String>(), { it }, null, null, null, true))
+    }
+
     @Test fun theCatSitsWhereNothingIsCovered() {
         fun shelf(name: String, y: Int, vararg taken: Logic.Box) = Logic.Shelf(name, y, 0, 400, taken.toList())
         val free = shelf("a", 200)

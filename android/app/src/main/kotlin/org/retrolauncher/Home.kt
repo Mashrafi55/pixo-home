@@ -90,6 +90,9 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     // The one-line note (holiday and alarm) and the task list
     private val infoLeft = ui.label(act, 20f, color = ui.pal.mid)
     private val infoRight = ui.label(act, 20f, color = ui.pal.mid)
+    private var infoRow: View? = null
+    /** The dark line under the note, when the note stands alone and nothing else needs the line. */
+    private var infoRule: View? = null
     private val tasks = LinearLayout(act).apply { orientation = VERTICAL }
 
     // Music and notifications (both need notification access)
@@ -206,10 +209,13 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
                             r.addView(infoLeft, lp(0, WRAP, 1f))
                             r.addView(infoRight, lp(WRAP, WRAP, left = 8f))
                             column.addView(r, lp(MATCH, WRAP, top = if (compactWeather) 0f else 6f))
+                            infoRow = r
                         }
                     }
                     if (blocks.getOrNull(i + 1) !in HEAD) {
-                        column.addView(rule(act, ui.pal.ink), lp(MATCH, ui.px(2f), top = if (b == "clock") 20f else 8f))
+                        val line = rule(act, ui.pal.ink)
+                        column.addView(line, lp(MATCH, ui.px(2f), top = if (b == "clock") 20f else 8f))
+                        if (b == "info" && (i == 0 || blocks[i - 1] == "apps")) infoRule = line
                         ruled = true
                     }
                 }
@@ -577,18 +583,27 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         showAlerts()
     }
 
-    private fun showInfo(d: HomeData) {
+    /** The holiday (only if [name] it: no other block does) and the next alarm. With nothing to say the line goes away. */
+    private fun showInfo(d: HomeData, name: Boolean) {
         if (!has("info")) return
         val h = d.holidayTitle
-        infoLeft.text = if (h != null) act.getString(R.string.holiday_when, h, whenText(d.holidayTime, true).lowercase(Locale.getDefault()))
-        else SimpleDateFormat("EEEE", Locale.getDefault()).format(Date())
+        val left = when {
+            !d.loaded -> ""
+            h == null -> SimpleDateFormat("EEEE", Locale.getDefault()).format(Date())
+            name -> act.getString(R.string.holiday_when, h, whenText(d.holidayTime, true).lowercase(Locale.getDefault()))
+            else -> ""
+        }
         // The next alarm comes from Android itself and needs no permission.
         val alarm = (act.getSystemService(Context.ALARM_SERVICE) as? AlarmManager)?.nextAlarmClock?.triggerTime
-        infoRight.text = if (alarm == null) "" else {
+        val right = if (alarm == null) "" else {
             val soon = alarm - System.currentTimeMillis() < 24 * 60 * 60 * 1000L
             val f = (if (soon) "" else "EEE ") + if (act.prefs.clock24) "H:mm" else "h:mm a"
             act.getString(R.string.alarm_at, SimpleDateFormat(f, Locale.getDefault()).format(Date(alarm)))
         }
+        infoLeft.text = left.ifEmpty { right }
+        infoRight.text = if (left.isEmpty()) "" else right
+        val empty = d.loaded && left.isEmpty() && right.isEmpty()
+        for (v in listOf(infoRow, infoRule)) v?.visibility = if (empty) GONE else VISIBLE
     }
 
     private fun tile(block: String): Tile = when (block) {
@@ -937,7 +952,17 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             screen.show(Logic.duration(today), note) { openScreenTime() }
         }
 
-        showInfo(d)
+        fun key(title: String?, time: Long) = title?.let { Logic.eventKey(it, Blocks.startOfDay(time)) }
+        val holidayKey = key(d.holidayTitle, d.holidayTime)
+        val (list, name) = Logic.showOnce(
+            d.upcoming,
+            { Logic.eventKey(it.title, Blocks.startOfDay(it.time)) },
+            if (has("event")) key(d.eventTitle, d.eventTime) else null,
+            if (has("holiday")) holidayKey else null,
+            holidayKey,
+            has("upcoming"),
+        )
+        showInfo(d, name)
         if (has("month")) {
             month.holidays = d.holidayDays
             monthNote.text = if (d.holidayDays.isEmpty()) "" else resources.getQuantityString(R.plurals.holidays_count, d.holidayDays.size, d.holidayDays.size)
@@ -959,8 +984,8 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             when {
                 !d.calendarAllowed -> line(act.getString(R.string.calendar_off), "", askCalendar)
                 d.upcoming.isEmpty() -> line(act.getString(R.string.nothing_soon), act.getString(R.string.next_30_days), null)
-                // The same holiday can sit in two calendars; show it once.
-                else -> for (u in d.upcoming.distinctBy { it.title + "|" + Blocks.startOfDay(it.time) }.take(2)) line(u.title, whenText(u.time, u.allDay)) { openCalendar(u.time) }
+                list.isEmpty() -> line(act.getString(R.string.nothing_else), act.getString(R.string.next_30_days), null)
+                else -> for (u in list) line(u.title, whenText(u.time, u.allDay)) { openCalendar(u.time) }
             }
         }
     }
