@@ -54,6 +54,7 @@ import javax.net.ssl.HttpsURLConnection
 import kotlin.concurrent.thread
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import org.json.JSONObject
 
 private val main = Handler(Looper.getMainLooper())
@@ -409,6 +410,8 @@ class Steps(ctx: Context, private val prefs: Prefs, private val changed: () -> U
     private val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val counter: Sensor? = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
     private val detector: Sensor? = sm.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
+    private val motion: Sensor? = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    private var shake = Logic.Shake()
     private val boot = Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, -1)
     // The counter may be ten seconds behind, the detector two.
     private val walk = if (detector != null) Logic.Walk() else Logic.Walk(10_000, 10_000)
@@ -430,7 +433,11 @@ class Steps(ctx: Context, private val prefs: Prefs, private val changed: () -> U
         on = true
         settled = false
         lastValue = null
+        shake = Logic.Shake()
+        waiting.clear()
         sm.registerListener(counting, counter, SensorManager.SENSOR_DELAY_NORMAL)
+        // Handed over once a second in one go, so the processor hardly notices.
+        motion?.let { sm.registerListener(moving, it, MOTION_US, MOTION_LATE_US) }
         if (watchWalk) {
             sm.registerListener(stepping, detector ?: counter, SensorManager.SENSOR_DELAY_NORMAL)
         }
@@ -444,6 +451,9 @@ class Steps(ctx: Context, private val prefs: Prefs, private val changed: () -> U
         asked++
         sm.unregisterListener(counting)
         sm.unregisterListener(stepping)
+        sm.unregisterListener(moving)
+        main.removeCallbacks(judge)
+        while (waiting.isNotEmpty()) judge.run()
         main.removeCallbacks(settle)
         main.removeCallbacks(rest)
         if (!settled) lastValue?.let { take(it) } // home was seen only for a moment
@@ -475,10 +485,40 @@ class Steps(ctx: Context, private val prefs: Prefs, private val changed: () -> U
 
     private val counting = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
-            lastValue = event.values[0].toLong()
-            if (!settled) return
-            take(event.values[0].toLong())
-            changed()
+            val value = event.values[0].toLong()
+            val at = event.timestamp / 1_000_000
+            if (settled) {
+                // The movement of the last second is still on its way, so these steps are judged a moment later.
+                waiting.addLast(Fresh(value, lastValue ?: value, maxOf(lastAt, at - SPAN_MS), at))
+                main.postDelayed(judge, JUDGE_MS)
+            }
+            lastValue = value
+            lastAt = at
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+
+    private class Fresh(val value: Long, val before: Long, val from: Long, val to: Long)
+
+    private val waiting = ArrayDeque<Fresh>()
+    private var lastAt = 0L
+
+    /** Counts the oldest new steps, or notes them as shaken. */
+    private val judge = Runnable {
+        val f = waiting.removeFirstOrNull() ?: return@Runnable
+        if (f.value > f.before && shake.shaken(f.from, f.to)) prefs.put("shaken", "${today()}|${shaken() + (f.value - f.before)}")
+        take(f.value)
+        if (on) changed()
+    }
+
+    /** How many of today's steps were only shaking. */
+    private fun shaken(): Int = prefs.text("shaken")?.split('|')?.takeIf { it[0] == today().toString() }?.getOrNull(1)?.toIntOrNull() ?: 0
+
+    private val moving = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            val (x, y, z) = event.values
+            shake.add(event.timestamp / 1_000_000, sqrt((x * x + y * y + z * z).toDouble()))
         }
 
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
@@ -488,7 +528,7 @@ class Steps(ctx: Context, private val prefs: Prefs, private val changed: () -> U
         val now = System.currentTimeMillis()
         val s = Logic.steps(Logic.StepState.read(prefs.text("steps")), today(), value, boot, now, Blocks.startOfDay(), now - SystemClock.elapsedRealtime())
         prefs.put("steps", s.save())
-        day.sensor(s.day, s.today(), now, silent || !Health.allowed(ctx), firstDay())
+        day.sensor(s.day, s.today(), now, silent || !Health.allowed(ctx), firstDay(), shaken())
     }
 
     private var before = -1L
@@ -521,6 +561,11 @@ class Steps(ctx: Context, private val prefs: Prefs, private val changed: () -> U
 
     companion object {
         private const val SETTLE_MS = 1200L
+        private const val JUDGE_MS = 1300L
+        /** The step counter may be this far behind. */
+        private const val SPAN_MS = 10_000L
+        private const val MOTION_US = 40_000
+        private const val MOTION_LATE_US = 1_000_000
 
         /** Kept while the launcher runs, also when home is built again. */
         private val day = Logic.DayCount()

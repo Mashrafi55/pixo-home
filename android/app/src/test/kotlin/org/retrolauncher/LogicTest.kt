@@ -197,6 +197,33 @@ class LogicTest {
         assertEquals(70, alone.shown)
     }
 
+    @Test fun shakenStepsDoNotCount() {
+        val d = Logic.DayCount()
+        d.sensor(1, 100, 0, false, false)
+        d.health(1, 3000, 0, false)
+        d.sensor(1, 130, 1000, false, false, 30) // thirty steps, all shaken
+        assertEquals(3000, d.shown)
+        d.sensor(1, 140, 2000, false, false, 30) // ten real ones
+        assertEquals(3010, d.shown)
+        d.health(1, 3000, 60_000, false) // has not heard of any of them yet
+        assertEquals(3010, d.shown)
+        d.health(1, 3040, 200_000, false) // has all forty
+        assertEquals(3010, d.shown)
+        val alone = Logic.DayCount()
+        alone.sensor(1, 70, 0, true, false, 20)
+        assertEquals(50, alone.shown)
+    }
+
+    @Test fun shakingIsStrongerThanWalking() {
+        fun moved(strength: Double) = Logic.Shake().also { s -> for (i in 0 until 250) s.add(i * 40L, 9.81 + strength * Math.sin(i * .5)) }
+        assertEquals(false, moved(.1).shaken(0, 10_000)) // on a table
+        assertEquals(false, moved(4.0).shaken(0, 10_000)) // a walk
+        assertEquals(false, moved(11.0).shaken(0, 10_000)) // a run
+        assertEquals(true, moved(20.0).shaken(0, 10_000))
+        assertEquals(false, moved(20.0).shaken(50_000, 60_000)) // nothing known about that time
+        assertEquals(false, Logic.Shake().shaken(0, 1000))
+    }
+
     @Test fun walkingStartsAndStops() {
         val w = Logic.Walk()
         for (t in listOf(0L, 600L, 1200L)) w.step(t, t)

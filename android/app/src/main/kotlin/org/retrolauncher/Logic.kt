@@ -1,5 +1,6 @@
 package org.retrolauncher
 
+import kotlin.math.sqrt
 /** Plain logic with no Android classes, so it can be unit tested on a computer. */
 object Logic {
     /** Steps from [n] to the next turn, which comes at [first] and then again after [every] steps. Never 0. */
@@ -504,6 +505,7 @@ object Logic {
     class DayCount {
         private var day = -1
         private var sensor: Int? = null
+        private var shaken = 0
         private var walkedAt = 0L
         var shown: Int? = null
             private set
@@ -512,36 +514,80 @@ object Logic {
             if (d == day) return
             day = d
             sensor = null
+            shaken = 0
             shown = null
             walkedAt = 0
         }
 
-        /** The sensor has counted [count] steps today. [alone]: there is no Health Connect to ask. [first]: see [health]. */
-        fun sensor(d: Int, count: Int, now: Long, alone: Boolean, first: Boolean) {
+        /**
+         * The sensor has counted [count] steps today, of which [shaken] were only the phone being shaken.
+         * [alone]: there is no Health Connect to ask. [first]: see [health].
+         */
+        fun sensor(d: Int, count: Int, now: Long, alone: Boolean, first: Boolean, shaken: Int = 0) {
             turn(d)
             val more = count - (sensor ?: count)
+            val real = more - (if (sensor == null) 0 else shaken - this.shaken)
             sensor = count
+            this.shaken = shaken
             if (alone) {
-                shown = count
+                shown = (count - shaken).coerceAtLeast(0)
                 return
             }
             if (more > 0) {
-                shown = shown?.plus(more)
-                walkedAt = now
+                shown = shown?.plus(real.coerceAtLeast(0))
+                walkedAt = now // also after shaking: Health Connect does not know those steps yet
             }
-            if (first) shown = shown?.coerceAtLeast(count)
+            if (first) shown = shown?.coerceAtLeast(count - shaken)
         }
 
         /** Health Connect has [total] steps for today. On the [first] day it may have begun in the middle, so the higher number counts. */
         fun health(d: Int, total: Int, now: Long, first: Boolean) {
             turn(d)
-            val n = if (first) maxOf(total, sensor ?: 0) else total
+            // Health Connect listens to the same sensor, so the shaken steps are in its total too.
+            val real = (total - shaken).coerceAtLeast(0)
+            val n = if (first) maxOf(real, (sensor ?: 0) - shaken) else real
             val s = shown
             if (s == null || n > s || now - walkedAt > SETTLED_MS) shown = n
         }
 
         private companion object {
             const val SETTLED_MS = 2 * 60 * 1000L
+        }
+    }
+
+    /**
+     * Tells shaking the phone from walking with it, by how strong the movement is. Fed with the motion sensor's total
+     * acceleration; times are milliseconds of one clock.
+     */
+    class Shake {
+        private class Second(val at: Long) {
+            var sum = 0.0
+            var n = 0
+            val strength get() = sqrt(sum / n)
+        }
+
+        private val seconds = ArrayDeque<Second>()
+
+        fun add(at: Long, acceleration: Double) {
+            val s = seconds.lastOrNull()?.takeIf { it.at == at / 1000 } ?: Second(at / 1000).also { seconds.addLast(it) }
+            val d = acceleration - GRAVITY
+            s.sum += d * d
+            s.n++
+            while (seconds.size > KEEP) seconds.removeFirst()
+        }
+
+        /** Whether the movement between [from] and [to] was mostly shaking. Seconds in which the phone lay still do not count. */
+        fun shaken(from: Long, to: Long): Boolean {
+            val moved = seconds.filter { it.at in from / 1000..to / 1000 && it.strength > STILL }
+            return moved.isNotEmpty() && moved.count { it.strength > STRONG } * 2 > moved.size
+        }
+
+        private companion object {
+            const val GRAVITY = 9.81
+            const val STILL = .7
+            /** Walking is about 1 to 4, a run up to about 8. */
+            const val STRONG = 9.0
+            const val KEEP = 20
         }
     }
 

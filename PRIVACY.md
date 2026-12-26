@@ -23,7 +23,7 @@ All are optional, asked for only when you switch on the part that needs them, an
 | Accessibility, full version only | Double tap to lock, and keeping the top bar in place over chat bubbles. It is set up so that it cannot read the screen. |
 | Calendar | Next event and holidays |
 | Location, approximate only | Weather where you are |
-| Physical activity | Steps, and a cat that walks while you walk. The step sensors are only used while home is on screen. |
+| Physical activity | Steps, and a cat that walks while you walk. The step sensors, and the motion sensor that tells shaking from walking, are only used while home is on screen. |
 | Health Connect, reading steps only | The whole day's steps. Only today's total is read, it stays on your phone, and nothing is written. |
 | Usage access | Screen time |
 
