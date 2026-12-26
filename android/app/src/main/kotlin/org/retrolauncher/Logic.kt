@@ -353,6 +353,11 @@ object Logic {
      */
     class SavedIcon(val stamp: String, val style: String, val rows: Array<String>?)
 
+    /** The phone's own signal pictures as they are saved; "-" for none. */
+    fun packArt(art: List<Array<String>>?): String = art?.joinToString("|") { it.joinToString("/") } ?: "-"
+
+    fun unpackArt(saved: String): List<Array<String>>? = if (saved == "-") null else saved.split('|').map { it.split('/').toTypedArray() }
+
     /** An app's name as it is saved: [mark] changes when the app is updated or the phone's language is switched. */
     fun packName(mark: String, name: String): String = "$mark $name"
 

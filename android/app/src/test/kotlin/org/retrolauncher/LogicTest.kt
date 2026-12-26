@@ -349,6 +349,9 @@ class LogicTest {
     }
 
     @Test fun savedIconsSurviveRoundTripAndBadInput() {
+        val art = listOf(arrayOf("..#", ".##"), arrayOf("+.#", "###"))
+        assertEquals(art.map { it.toList() }, Logic.unpackArt(Logic.packArt(art))!!.map { it.toList() })
+        assertNull(Logic.unpackArt(Logic.packArt(null)))
         assertEquals("My App 2", Logic.unpackName(Logic.packName("a1", "My App 2"), "a1"))
         for (old in listOf(null, "", "a1 ", "a12 Clock", "b1 Clock")) assertNull(old, Logic.unpackName(old, "a1"))
         val icon = Logic.unpackIcon(Logic.packIcon(Logic.SavedIcon("a1", "shape", arrayOf("#.", "+#"))), 2)!!

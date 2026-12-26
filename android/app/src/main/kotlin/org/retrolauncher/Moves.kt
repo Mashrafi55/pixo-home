@@ -12,13 +12,14 @@ import android.widget.Space
 /**
  * Every animation in the launcher. A new one only needs a line here: it then has its own switch in Setup,
  * and starts switched on. Ask [Prefs.moves] before moving anything. [key] is saved, so it never changes.
- * Small pictures on home take turns: one moves at step [first], and again after [every] steps of [Beat]. Pictures that
- * move at the same time share their redraws, so a new one costs least during another one's turn.
+ * A small picture on home moves at step [first], and again after [every] steps of [Beat]. What costs battery is each time
+ * the screen is drawn, however much of it changes: so the pictures move together, and then home is still for a moment.
+ * The sun goes with the cat, then with the cup. A new picture should join one of these turns.
  */
 enum class Moves(val key: String, val title: Int, val about: Int, val sample: String, val first: Int = 0, val every: Int = 22) {
-    WEATHER("weather", R.string.move_weather, R.string.move_weather_what, "showers", 0, 11),
-    CUP("cup", R.string.move_cup, R.string.move_cup_what, "cup", 34, 44),
-    CAT("cat", R.string.move_cat, R.string.move_cat_what, "catfly", 10, 44),
+    WEATHER("weather", R.string.move_weather, R.string.move_weather_what, "showers", 0, 22),
+    CUP("cup", R.string.move_cup, R.string.move_cup_what, "cup", 22, 44),
+    CAT("cat", R.string.move_cat, R.string.move_cat_what, "catfly", 0, 44),
     MUSIC("music", R.string.move_music, R.string.move_music_what, "tape"),
     DANCE("dance", R.string.move_dance, R.string.move_dance_what, Cat.DANCE),
     CLOCK("clock", R.string.move_clock, R.string.move_clock_what, "watch"),

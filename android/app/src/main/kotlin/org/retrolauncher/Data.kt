@@ -697,7 +697,32 @@ class SignalStyle private constructor(
 
         /** Also asked for beside the main thread at the start; whoever comes second waits for the first. */
         @Synchronized
-        fun of(ctx: Context): SignalStyle = saved ?: read(ctx).also { saved = it }
+        fun of(ctx: Context): SignalStyle = saved ?: kept(ctx).also { saved = it }
+
+        /**
+         * Reading it opens the phone's whole top bar app, which then stays in memory (8 MB on a Redmi). So the result is
+         * kept, until that app or Android is updated, or for a week, because on some phones a theme changes the icons.
+         */
+        private fun kept(ctx: Context): SignalStyle {
+            val prefs = Prefs(ctx)
+            val bar = try {
+                ctx.packageManager.getPackageInfo(BAR, 0).lastUpdateTime
+            } catch (e: PackageManager.NameNotFoundException) {
+                0L
+            }
+            val week = System.currentTimeMillis() / (7 * 24 * 60 * 60 * 1000L)
+            val mark = Integer.toHexString("$VERSION ${Build.FINGERPRINT} $bar $week".hashCode())
+            prefs.text("barStyle")?.split(' ')?.takeIf { it.size == 6 && it[0] == mark }?.let { p ->
+                val sign = Mark.entries.firstOrNull { it.name == p[4] }
+                if (sign != null) return SignalStyle(p[1] == "1", Logic.unpackArt(p[2]), Logic.unpackArt(p[3]), sign, p[5] == "1")
+            }
+            return read(ctx).also {
+                prefs.put("barStyle", listOf(mark, if (it.stacked) "1" else "0", Logic.packArt(it.art), Logic.packArt(it.wifi), it.mark.name, if (it.known) "1" else "0").joinToString(" "))
+            }
+        }
+
+        /** Raise this when the reading itself changes. */
+        private const val VERSION = 1
 
         private fun read(ctx: Context): SignalStyle {
             val bar = try {
