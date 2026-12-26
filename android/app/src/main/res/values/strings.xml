@@ -82,6 +82,7 @@
     <string name="wall_lily">Lily</string>
     <string name="wall_rickshaw">Rickshaw</string>
     <string name="wall_rooftop">Rooftop</string>
+    <string name="wall_same">Same as home</string>
     <string name="wall_set">Set on lock screen</string>
     <string name="wall_remove">Remove from lock screen</string>
     <string name="wall_remove_sure">Yes, remove it</string>

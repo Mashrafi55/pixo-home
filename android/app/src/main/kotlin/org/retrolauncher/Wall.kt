@@ -459,7 +459,7 @@ object PhoneWall {
         return wm.setBitmap(bmp, null, false, which).also { bmp.recycle() }
     }
 
-    fun lockLook(prefs: Prefs, name: String) = "${prefs.colour} $name"
+    fun lockLook(prefs: Prefs, name: String) = "${prefs.lockColour ?: prefs.colour} $name"
 
     /** Brings the phone's wallpaper, and a lock screen picture of ours, in line with home. Someone's own picture there is never touched. */
     fun sync(act: HomeActivity) {
@@ -480,7 +480,7 @@ object PhoneWall {
                 val wm = WallpaperManager.getInstance(ctx)
                 try {
                     if (lock != null && prefs.text("lockLook") != lockNow && ownsLock(prefs, wm)) {
-                        val id = put(wm, ui, lock, 1f, w, h, WallpaperManager.FLAG_LOCK)
+                        val id = put(wm, prefs.lockColour?.let { Ui(ctx, prefs, it) } ?: ui, lock, 1f, w, h, WallpaperManager.FLAG_LOCK)
                         if (id != 0) {
                             prefs.put("lockWallId", id.toLong())
                             prefs.put("lockLook", lockNow)
@@ -604,6 +604,9 @@ class WallScreen(act: HomeActivity, private var forLock: Boolean = false) : Scre
     private val grid = LinearLayout(act).apply { orientation = VERTICAL }
     private val foot = LinearLayout(act).apply { orientation = VERTICAL }
     private var picked = act.prefs.text("lockWall") ?: "hills"
+    private var colour = act.prefs.lockColour
+    /** The look of the pictures on this page: the lock screen can have a colour of its own. */
+    private var shown = ui
     private var sure = false
     private var busy = false
 
@@ -627,6 +630,8 @@ class WallScreen(act: HomeActivity, private var forLock: Boolean = false) : Scre
             sure = false
             fill()
         }, LayoutParams(MATCH, WRAP))
+        shown = if (forLock && colour != null) Ui(act, act.prefs, colour!!) else ui
+        if (forLock) colours()
         grid.removeAllViews()
         // Home starts with "None", which is how it was before any picture.
         val first = if (forLock) "plain" to R.string.wall_plain else "" to R.string.wall_none
@@ -642,6 +647,46 @@ class WallScreen(act: HomeActivity, private var forLock: Boolean = false) : Scre
         footer()
     }
 
+    /** The colour of the lock screen: the same as home, or one of its own. Like the picture, it waits for the button. */
+    private fun colours() {
+        val head = LinearLayout(act)
+        head.addView(ui.label(act, 20f, act.getString(R.string.colour), ui.pal.mid), lp(0, WRAP, 1f))
+        head.addView(ui.label(act, 20f, act.getString(COLOURS.firstOrNull { it.first == colour }?.second ?: R.string.wall_same), ui.pal.mid))
+        tabs.addView(head, lp(MATCH, WRAP, top = 10f))
+        val r = LinearLayout(act)
+        for ((key, name) in listOf(null to R.string.wall_same) + COLOURS) {
+            val on = key == colour
+            val line = ui.px(if (on) 4f else 1f)
+            val frame = LinearLayout(act).apply {
+                setBackgroundColor(if (on) ui.pal.ink else ui.pal.mid)
+                setPadding(line, line, line, line)
+                contentDescription = act.getString(name)
+                isSelected = on
+                isFocusable = true
+                setOnClickListener {
+                    colour = key
+                    fill()
+                }
+            }
+            val pal = PALETTES[key] ?: ui.pal
+            val inside = ui.label(act, 20f, if (key == null) act.getString(R.string.wall_home) else "", pal.ink)
+            inside.gravity = Gravity.CENTER
+            inside.setBackgroundColor(pal.ground)
+            if (key == null) frame.addView(inside, LayoutParams(MATCH, MATCH))
+            else {
+                // The colour with a square of its ink in it.
+                val dot = View(act).apply { setBackgroundColor(pal.ink) }
+                frame.addView(LinearLayout(act).apply {
+                    gravity = Gravity.CENTER
+                    setBackgroundColor(pal.ground)
+                    addView(dot, LayoutParams(ui.px(10f), ui.px(10f)))
+                }, LayoutParams(MATCH, MATCH))
+            }
+            r.addView(frame, lp(0, ui.px(36f), if (key == null) 1.7f else 1f, left = if (key == null) 0f else 6f))
+        }
+        tabs.addView(r, lp(MATCH, WRAP, top = 6f))
+    }
+
     private fun tile(key: String, name: String, on: Boolean): View {
         val box = LinearLayout(act).apply { orientation = VERTICAL }
         val line = ui.px(if (on) 4f else 1f)
@@ -649,7 +694,7 @@ class WallScreen(act: HomeActivity, private var forLock: Boolean = false) : Scre
             setBackgroundColor(if (on) ui.pal.ink else ui.pal.mid)
             setPadding(line, line, line, line)
         }
-        val picture = View(act).apply { background = SceneGround(ui, key, if (forLock) 1f else SceneGround.HOME * 1.6f) }
+        val picture = View(act).apply { background = SceneGround(shown, key, if (forLock) 1f else SceneGround.HOME * 1.6f) }
         frame.addView(picture, LinearLayout.LayoutParams(MATCH, ui.px(176f) - 2 * line))
         box.addView(frame, LayoutParams(MATCH, WRAP))
         box.addView(ui.label(act, 20f, name, if (on) ui.pal.ink else ui.pal.mid, bold = on).apply { gravity = Gravity.CENTER }, lp(MATCH, WRAP, top = 4f))
@@ -736,11 +781,14 @@ class WallScreen(act: HomeActivity, private var forLock: Boolean = false) : Scre
         val w = d.width
         val h = d.height
         val name = picked
+        val own = colour
+        val look = shown
         work(R.string.wall_done) {
             // Only the lock screen: the phone's own picture stays, which is what Remove goes back to.
-            val id = PhoneWall.put(wm, ui, name, 1f, w, h, WallpaperManager.FLAG_LOCK)
+            val id = PhoneWall.put(wm, look, name, 1f, w, h, WallpaperManager.FLAG_LOCK)
             if (id != 0) {
                 act.prefs.put("lockWall", name)
+                act.prefs.lockColour = own
                 act.prefs.put("lockLook", PhoneWall.lockLook(act.prefs, name))
                 act.prefs.put("lockWallId", id.toLong())
             }

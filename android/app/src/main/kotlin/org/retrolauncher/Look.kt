@@ -35,6 +35,11 @@ val PALETTES: Map<String, Palette> = mapOf(
     "navy" to Palette(0xFF111B30.toInt(), 0xFFD3DFF0.toInt(), 0xFFA3B2CC.toInt(), 0x17D3DFF0, 0x42D3DFF0, true),
 )
 
+/** The colours and their names, in the order they are offered. */
+val COLOURS = listOf(
+    "green" to R.string.green, "paper" to R.string.paper, "cream" to R.string.cream, "pink" to R.string.pink, "night" to R.string.night, "navy" to R.string.navy,
+)
+
 private const val LCD_BOLD = "handjet_600.ttf"
 
 val FONTS: Map<String, FontSpec> = mapOf(
@@ -107,6 +112,11 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("matchWall", true)
         set(v) = sp.edit().putBoolean("matchWall", v).apply()
 
+    /** The colour of the lock screen's picture, or null for the same as home. */
+    var lockColour: String?
+        get() = sp.getString("lockColour", null)?.takeIf { it in PALETTES }
+        set(v) = sp.edit().putString("lockColour", v).apply()
+
     /** The small gear on home that opens Setup. Without it, Setup is in All apps. */
     var showGear: Boolean
         get() = sp.getBoolean("showGear", true)
@@ -164,8 +174,8 @@ class Prefs(ctx: Context) {
  * Sizes, colours and fonts for one screen size. All sizes in the code are
  * "design pixels": the design was drawn 390 wide, and [s] scales it to the phone.
  */
-class Ui(ctx: Context, prefs: Prefs) {
-    val pal: Palette = PALETTES[prefs.colour] ?: PALETTES.getValue("green")
+class Ui(ctx: Context, prefs: Prefs, colour: String = prefs.colour) {
+    val pal: Palette = PALETTES[colour] ?: PALETTES.getValue("green")
     val font: FontSpec = FONTS[prefs.font] ?: FONTS.getValue("lcd")
     val s: Float
     val widthPx: Int
