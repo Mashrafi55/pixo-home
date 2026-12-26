@@ -19,7 +19,7 @@
 
 ## A cat lives on your home screen
 
-It sleeps, yawns, watches a butterfly, plays with yarn and hides in a box as your steps go up. Pick one animation, all of them, or a little story that joins them.
+It sleeps, yawns, watches a butterfly, plays with yarn and hides in a box as your steps go up. It walks when you walk, and dances when music plays. Pick one animation, all of them, or a little story that joins them.
 
 <p align="center">
 <img src="screens/show/cat-story.gif" width="260" alt="The cat plays its little story">
@@ -65,7 +65,9 @@ Six colours, five clocks, four fonts, three layouts and four icon styles, in any
 <img src="screens/show/walls-4.png" width="400" alt="City, Forest, Night">
 </p>
 
-While Pixo Home is your default launcher, the whole phone matches, the lock screen too if you like, or with its own picture and colour. Choose another launcher and the factory wallpaper comes back within about 15 minutes, or your own photo if you picked it in **Setup > Wallpaper**. Android lets no app save the wallpaper you had, so keep a copy of it.
+While Pixo Home is your default launcher, the whole phone matches. The lock screen can match too, or have its own picture and colour.
+
+**Keep a copy of your own wallpaper first.** Pixo Home replaces the one on your home screen, and Android lets no app save it. Pick your photo in **Setup > Wallpaper** and it comes back when you choose another launcher, within about 15 minutes. Without a photo, the factory wallpaper comes back. To leave your wallpaper alone, switch off **One wallpaper everywhere** there.
 
 <p align="center">
 <img src="screens/show/everywhere.png" width="400" alt="The lily on home and on the lock screen">
@@ -73,7 +75,7 @@ While Pixo Home is your default launcher, the whole phone matches, the lock scre
 
 ## Move everything
 
-Hold it and drag it: apps, blocks and the cat. Or use **Setup > Edit home** to add and remove blocks.
+Hold it and drag it: apps, blocks and the cat. Or use **Setup > Edit home** to add and remove blocks, and **Setup > Arrange apps** to move, add and remove apps.
 
 <p align="center">
 <img src="screens/show/move-apps.gif" width="260" alt="An app is dragged to another place">
@@ -83,7 +85,7 @@ Hold it and drag it: apps, blocks and the cat. Or use **Setup > Edit home** to a
 
 ## Everything you need in a day
 
-- **Weather** with small pixel animations. Tap it for your phone's weather app, hold it to change the place
+- **Weather** with small pixel animations. Tap it for your phone's weather app, hold it to change the place: a city you type, or where you are, approximate or exact
 - **Steps** counted all day, and the distance you walked. From Android's Health Connect or the phone's step sensor
 - **Screen time**, next event, holidays, a month calendar and a small task list
 - **One search bar** for apps and the web
@@ -113,7 +115,7 @@ Song names from every player, notifications on home, the number of new messages 
 
 ## Small and light
 
-The animations take turns, and all of them stop when home is not on the screen. Each one has its own switch in **Setup > Animations**. The small gear in the corner opens **Setup**; you can hide it, Setup is also in **All apps**.
+The animations take turns, and all of them stop when home is not on the screen. Each one has its own switch in **Setup > Animations**. The small gear in the corner opens **Setup**; you can hide it, Setup is also in **All apps**. **Setup > How to use** explains what you can tap, hold and drag.
 
 ## Download
 
