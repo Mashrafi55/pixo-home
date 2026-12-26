@@ -670,6 +670,51 @@ object Logic {
         return best
     }
 
+    /**
+     * The free place closest to [wantX], [wantY] (left and top edge) for a cat of [size] inside [area], or null when there
+     * is none: the wanted place itself, or right beside, above or under what is in the way.
+     */
+    fun freeSpot(area: Box, taken: List<Box>, wantX: Int, wantY: Int, size: Int): Pair<Int, Int>? {
+        val lastX = area.right - size
+        val lastY = area.bottom - size
+        if (lastX < area.left || lastY < area.top) return null
+        val head = size / 8 // empty in every picture of the cat
+        fun free(x: Int, y: Int) = taken.none { it.left < x + size && it.right > x && it.top < y + size && it.bottom > y + head }
+        val x0 = wantX.coerceIn(area.left, lastX)
+        val y0 = wantY.coerceIn(area.top, lastY)
+        if (free(x0, y0)) return x0 to y0
+        val xs = (listOf(x0, area.left, lastX) + taken.flatMap { listOf(it.left - size, it.right) }).filter { it in area.left..lastX }.distinct()
+        val ys = (listOf(y0, area.top, lastY) + taken.flatMap { listOf(it.top - size, it.bottom - head) }).filter { it in area.top..lastY }.distinct()
+        var best: Pair<Int, Int>? = null
+        var least = Long.MAX_VALUE
+        for (x in xs) for (y in ys) {
+            val dx = (x - x0).toLong()
+            val dy = (y - y0).toLong()
+            val far = dx * dx + dy * dy
+            if (far < least && free(x, y)) {
+                least = far
+                best = x to y
+            }
+        }
+        return best
+    }
+
+    /**
+     * Where a cat was put that sits on no line: [x] is how far across home (0 to 1), [feet] how far under the top of [block],
+     * and [all] how far under the top of all blocks, for when that block is gone. [first]: it was put on the first page.
+     */
+    data class CatPlace(val block: String, val x: Float, val feet: Float, val all: Float, val first: Boolean) {
+        override fun toString() = "$block|$x|$feet|$all|${if (first) 1 else 0}"
+    }
+
+    /** Null for the other kinds of place: beside the steps, or on a line ("event#0|0.95"). */
+    fun catPlace(saved: String?): CatPlace? {
+        val p = saved?.split('|') ?: return null
+        if (p.size != 5) return null
+        val n = p.subList(1, 4).map { it.toFloatOrNull()?.takeIf { f -> f.isFinite() } ?: return null }
+        return CatPlace(p[0], n[0].coerceIn(0f, 1f), n[1], n[2], p[4] == "1")
+    }
+
     /** Home blocks, in their default order. The small ones sit two to a row. */
     val BLOCKS = listOf("clock", "weather", "info", "music", "month", "upcoming", "event", "holiday", "screen", "steps", "focus", "tasks", "alerts", "apps")
     val SMALL = setOf("event", "holiday", "screen", "steps", "focus")

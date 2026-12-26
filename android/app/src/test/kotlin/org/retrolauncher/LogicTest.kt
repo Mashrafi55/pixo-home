@@ -525,6 +525,41 @@ class LogicTest {
         assertEquals(null, Logic.catSpot(emptyList(), 0, 0, 100))
     }
 
+    @Test fun theCatStaysWhereItIsPut() {
+        val home = Logic.Box(0, 0, 1000, 1000)
+        fun spot(x: Int, y: Int, vararg taken: Logic.Box) = Logic.freeSpot(home, taken.toList(), x, y, 100)
+        assertEquals(437 to 211, spot(437, 211))
+        assertEquals(900 to 0, spot(990, -40)) // never outside
+        // On a text it goes to the closest side.
+        val text = Logic.Box(400, 400, 700, 460)
+        assertEquals(700 to 390, spot(660, 390, text))
+        assertEquals(300 to 390, spot(320, 390, text))
+        assertEquals(500 to 300, spot(500, 320, text))
+        assertEquals(500 to 448, spot(500, 430, text)) // its empty top may touch what is above
+        assertEquals(500 to 450, spot(500, 450, text))
+        // Between two texts with too little room: past them.
+        assertEquals(700 to 390, spot(650, 390, text, Logic.Box(0, 300, 380, 600)))
+        assertEquals(null, spot(500, 500, home))
+        assertEquals(null, Logic.freeSpot(Logic.Box(0, 0, 90, 500), emptyList(), 0, 0, 100))
+        // Checked against looking everywhere.
+        val rnd = java.util.Random(7)
+        repeat(60) {
+            val boxes = List(12) { Logic.Box(rnd.nextInt(50), rnd.nextInt(50), 0, 0).let { b -> Logic.Box(b.left, b.top, b.left + 1 + rnd.nextInt(16), b.top + 1 + rnd.nextInt(8)) } }
+            val x = rnd.nextInt(44)
+            val y = rnd.nextInt(44)
+            val found = Logic.freeSpot(Logic.Box(0, 0, 60, 60), boxes, x, y, 16)
+            var least = Int.MAX_VALUE
+            for (i in 0..44) for (j in 0..44) if (boxes.none { it.left < i + 16 && it.right > i && it.top < j + 16 && it.bottom > j + 2 }) least = minOf(least, (i - x) * (i - x) + (j - y) * (j - y))
+            assertEquals(least, found?.let { (it.first - x) * (it.first - x) + (it.second - y) * (it.second - y) } ?: Int.MAX_VALUE)
+        }
+    }
+
+    @Test fun theCatsPlaceIsSaved() {
+        val p = Logic.CatPlace("holiday", .75f, 88.5f, 420f, true)
+        assertEquals(p, Logic.catPlace(p.toString()))
+        for (old in listOf(null, "steps", "event#0|0.95", "search|1.0", "a|b|c|d|e", "a|NaN|1|1|1")) assertEquals(null, Logic.catPlace(old))
+    }
+
     @Test fun animationsAreSwitchedOneByOne() {
         assertEquals(emptySet<Moves>(), Moves.off(null, true))
         assertEquals(setOf(Moves.WEATHER, Moves.CUP, Moves.CAT), Moves.off(null, false)) // the old single switch was off

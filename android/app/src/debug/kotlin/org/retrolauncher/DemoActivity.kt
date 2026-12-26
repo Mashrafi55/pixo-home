@@ -30,6 +30,7 @@ class DemoActivity : Activity() {
             "download" -> download(intent.getIntExtra("percent", 40))
             "allow" -> requestPermissions(arrayOf("android.permission.health.WRITE_STEPS"), 1)
             "steps" -> steps(intent.getIntExtra("count", 100).toLong())
+            "sizes" -> SizeCheck(application, intent.getBooleanExtra("fonts", false)).start()
             "icons" -> Thread { icons() }.start()
         }
         finish()

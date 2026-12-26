@@ -197,6 +197,24 @@ class ClockView(ctx: Context, private val ui: Ui, size: Float = 84f, private val
         }
     }
 
+    /** How wide the time is, without AM or PM. */
+    private fun wide(): Float = when (design) {
+        "blocks" -> ((digits.sumOf { (if (it == ':') 3 else 7).toInt() } - 1) * u).toFloat()
+        "dots" -> ((1 + digits.sumOf { (if (it == ':') 2 else DOTS[0][0].length + 1).toInt() }) * u).toFloat()
+        "flip" -> ((digits.split(':').sumOf { it.length * 7 + 1 } + 1) * u).toFloat()
+        "hands" -> (DIAL * u).toFloat()
+        else -> ghost.measureText(GHOST.takeLast(digits.length))
+    }
+
+    /** The left and right edge of what is drawn; the rest of the view is empty. */
+    fun drawn(): Pair<Int, Int> {
+        val w = wide()
+        val gap = 10f * min(k, ui.s)
+        val extra = if (suffix.isEmpty()) 0f else gap + suffixPaint.measureText("PM")
+        val x = min((width - w) / 2f, width - w - extra).coerceAtLeast(0f)
+        return x.toInt() to (x + w + extra).toInt() + 1
+    }
+
     /** The time [w] wide is centred and AM/PM hangs beside it; it moves left only if that would not fit. Returns its left edge. */
     private fun place(canvas: Canvas, w: Float): Float {
         val gap = 10f * min(k, ui.s)

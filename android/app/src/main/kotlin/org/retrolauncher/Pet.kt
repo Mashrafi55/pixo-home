@@ -2,6 +2,7 @@ package org.retrolauncher
 
 import android.annotation.SuppressLint
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
@@ -17,12 +18,13 @@ import android.widget.TextView
 import kotlin.math.hypot
 
 /**
- * The cat on home. It lies in a layer above the blocks and takes no room from them. It sits beside the steps ([seat]),
- * or on one of the thin lines, where it never covers a text or a picture. A tap makes it happy, holding and dragging
- * moves it, and holding alone opens its page.
+ * The cat on home. It lies in a layer above the blocks and takes no room from them. It stays wherever it is put, and
+ * only moves aside when it would cover a text or a picture. Close to a thin line it sits down on it; dropped on the
+ * steps it sits beside them ([seat]). A tap makes it happy, holding and dragging moves it, and holding alone opens its page.
  *
- * Its place is saved as the line's name and how far along it sits, so it stays the same with other letters and sizes.
- * Lines are named after their block ("weather#0"); [part] tells the block of each view in [column].
+ * On a line, its place is saved as the line's name and how far along it sits, elsewhere as a [Logic.CatPlace]; so it
+ * stays the same with other letters and sizes. Both begin with the block: [part] tells the block of each view in
+ * [column], and lines are numbered in it ("weather#0"). [lone] is a small block with an empty half beside it.
  */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 class Pet(
@@ -33,6 +35,7 @@ class Pet(
     private val column: ViewGroup,
     private val find: View,
     private val stepsBox: View?,
+    private val lone: () -> View?,
     private val part: (Int) -> String?,
 ) {
     private val dots = Math.round(54f * ui.s / 24)
@@ -41,8 +44,16 @@ class Pet(
     /** The empty place beside the steps. It has the cat's size while the cat sits there, and none while it is elsewhere. */
     val seat = Space(act).apply { minimumWidth = dots * 24; minimumHeight = dots * 24 }
 
+    /** What does not scroll, under the blocks: the name of what is below, the search and All apps. */
+    var below: List<View> = emptyList()
+
     private val key = "catAt-" + act.prefs.layout
     private val shelves = ArrayList<Logic.Shelf>()
+    /** Everything that can be seen among the blocks, and under them; lines too. */
+    private val taken = ArrayList<Logic.Box>()
+    private val takenBelow = ArrayList<Logic.Box>()
+    /** Where each block begins. A block that is not there now begins where the next one does. */
+    private val begins = LinkedHashMap<String, Int>()
 
     /** Where the cat is while nothing is scrolled, and whether that place scrolls with the blocks. */
     private var x = 0
@@ -142,6 +153,7 @@ class Pet(
         }
         val r = boundsOf(v, root)
         r.offset(0, dy)
+        if (v is ClockView) v.drawn().let { (from, to) -> r.set(r.left + from, r.top, r.left + to, r.bottom) }
         if (v.javaClass == View::class.java && v.height <= ui.px(2f)) {
             if (v.width > size * 2) line(r)
             return
@@ -163,61 +175,132 @@ class Pet(
 
     private fun survey() {
         shelves.clear()
-        val taken = ArrayList<Logic.Box>()
+        taken.clear()
+        takenBelow.clear()
+        begins.clear()
+        val texts = ArrayList<Logic.Box>()
         val seen = HashMap<String, Int>()
+        val coming = ArrayList<String>()
+        // The column begins at the left edge of the scrolling part, not of home.
+        val dx = column.left + scroll.left
         val dy = scroll.top + column.top
         for (i in 0 until column.childCount) {
             val name = part(i) ?: continue
-            look(column.getChildAt(i), column, dy, taken) { r ->
+            val v = column.getChildAt(i)
+            if (name !in begins && name !in coming) coming += name
+            if (v.visibility == View.GONE) continue
+            for (n in coming) begins[n] = v.top + dy
+            coming.clear()
+            look(v, column, dy, texts) { r ->
                 val n = seen[name] ?: 0
                 seen[name] = n + 1
-                shelves += Logic.Shelf("$name#$n", r.top, r.left + column.left + scroll.left, r.right + column.left + scroll.left, taken)
+                shelves += Logic.Shelf("$name#$n", r.top, r.left + dx, r.right + dx, texts)
+                taken += Logic.Box(r.left + dx, r.top, r.right + dx, r.bottom)
             }
         }
-        // The column begins at the left edge of the scrolling part, not of home.
-        val dx = column.left + scroll.left
-        if (dx != 0) for (i in taken.indices) taken[i] = taken[i].let { Logic.Box(it.left + dx, it.top, it.right + dx, it.bottom) }
+        if (dx != 0) for (i in texts.indices) texts[i] = texts[i].let { Logic.Box(it.left + dx, it.top, it.right + dx, it.bottom) }
+        taken += texts
         val low = ArrayList<Logic.Box>()
-        look(find, home, 0, low) { r -> shelves += Logic.Shelf(SEARCH, r.top, r.left, r.right, low) }
+        for (v in below) look(v, home, 0, low) { r ->
+            if (v === find) shelves += Logic.Shelf(SEARCH, r.top, r.left, r.right, low)
+            takenBelow += Logic.Box(r.left, r.top, r.right, r.bottom)
+        }
+        takenBelow += low
+    }
+
+    /** The part of home where the cat scrolls with the blocks: the first page, or all of it. */
+    private fun page(all: Boolean) = Logic.Box(0, scroll.top, home.width, if (all) maxOf(scroll.bottom, scroll.top + column.bottom) else scroll.bottom)
+
+    /** The part under the blocks. The cat's empty top may stand out of it, or a little more on the search line. */
+    private fun under(size: Int): Logic.Box {
+        val line = shelves.lastOrNull { it.name == SEARCH }?.y ?: find.bottom
+        return Logic.Box(0, minOf(scroll.bottom - size / 8, line - size), home.width, home.height - home.paddingBottom)
+    }
+
+    private fun sit(spot: Pair<Int, Int>, with: Boolean) {
+        x = spot.first
+        y = spot.second
+        scrolls = with
+        put()
+    }
+
+    /** The first size that [find]s a place, from the usual one down to two smaller ones. */
+    private inline fun <T : Any> fitting(find: (Int) -> T?): T? {
+        for (d in dots downTo maxOf(2, dots - 2)) {
+            size = d * 24
+            find(size)?.let { return it }
+        }
+        size = dots * 24
+        return null
     }
 
     /** Finds the cat's place again, after every layout and when a text has changed. */
     fun place() {
         if (!act.prefs.catHome || home.width == 0 || find.width == 0) return
         if (moving) return put()
-        val full = dots * 24
+        size = dots * 24
         if (besideSteps && seat.width > 0) {
             val r = boundsOf(seat, column)
-            size = full
-            x = r.left + column.left + scroll.left
-            y = r.top + column.top + scroll.top
-            scrolls = true
-            return put()
+            return sit(r.left + column.left + scroll.left to r.top + column.top + scroll.top, true)
         }
-        size = full
         survey()
-        val saved = act.prefs.text(key)?.split('|')
-        val along = saved?.getOrNull(1)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: 1f
-        val own = shelves.firstOrNull { it.name == saved?.get(0) }
+        val saved = act.prefs.text(key)?.takeIf { it != STEPS }
+        val at = Logic.catPlace(saved)
+        val spot = when {
+            at != null -> fitting { free(at, it) }
+            saved == null -> inHalf()
+            else -> null
+        }
+        if (spot != null) return sit(spot, at?.block != SEARCH)
+        onLine(saved)
+    }
+
+    /** The place [at] was saved for, or the closest free one. */
+    private fun free(at: Logic.CatPlace, size: Int): Pair<Int, Int>? {
+        val wantX = (at.x * (home.width - size)).toInt()
+        if (at.block == SEARCH) return Logic.freeSpot(under(size), takenBelow, wantX, find.top + Math.round(at.feet * ui.s) - size, size)
+        val top = begins[at.block]
+        val feet = if (top != null) top + at.feet * ui.s else scroll.top + at.all * ui.s
+        val wantY = Math.round(feet) - size
+        // A cat from the first page stays there, also when its block was pushed off it.
+        return Logic.freeSpot(page(!at.first), taken, wantX, wantY, size) ?: Logic.freeSpot(page(true), taken, wantX, wantY, size)
+    }
+
+    /** The empty half beside a small block that is alone in its row, with its feet level with the block's last text. */
+    private fun inHalf(): Pair<Int, Int>? {
+        val row = lone() ?: return null
+        val last = lastText(row) ?: return null
+        val dy = scroll.top + column.top
+        val feet = boundsOf(last, column).top + dy + last.baseline
+        val r = boundsOf(row, column)
+        val right = r.right + column.left + scroll.left
+        val top = r.top + dy
+        val bottom = r.bottom + dy
+        if (bottom > scroll.bottom) return null
+        return Logic.freeSpot(Logic.Box(right - row.width / 2, top - size / 8, right, bottom), taken, right - size, feet - size, size)
+    }
+
+    private fun lastText(v: View): TextView? = when {
+        v.visibility != View.VISIBLE -> null
+        v is TextView -> v.takeIf { it.text.isNotEmpty() }
+        v is ViewGroup -> (v.childCount - 1 downTo 0).firstNotNullOfOrNull { lastText(v.getChildAt(it)) }
+        else -> null
+    }
+
+    /** On the line it was put on, or else the closest one; without a saved place on the search line. */
+    private fun onLine(saved: String?) {
+        val p = saved?.split('|')
+        val along = p?.getOrNull(1)?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f
+        val own = shelves.firstOrNull { it.name == p?.get(0) }
         val near = own ?: shelves.lastOrNull() ?: return
-        var spot: Logic.Spot? = null
-        for (d in dots downTo maxOf(2, dots - 2)) {
-            size = d * 24
+        val spot = fitting { size ->
             val wantX = near.left + ((near.right - near.left - size) * along).toInt()
             // First its own line, then the closest one on the first page, then any.
-            spot = Logic.catSpot(listOfNotNull(own), wantX, near.y, size)
+            Logic.catSpot(listOfNotNull(own), wantX, near.y, size)
                 ?: Logic.catSpot(shelves.filter { it.name == SEARCH || it.y <= scroll.bottom }, wantX, near.y, size)
                 ?: Logic.catSpot(shelves, wantX, near.y, size)
-            if (spot != null) break
-        }
-        if (spot == null) {
-            val s = shelves.last()
-            spot = Logic.Spot(s.name, s.right - size, s.y - size)
-        }
-        x = spot.x
-        y = spot.y
-        scrolls = spot.name != SEARCH
-        put()
+        } ?: shelves.last().let { Logic.Spot(it.name, it.right - size, it.y - size) }
+        sit(spot.x to spot.y, spot.name != SEARCH)
     }
 
     /** Lays the cat where it belongs now. Behind the edges of the scrolling part it cannot be seen. */
@@ -235,6 +318,8 @@ class Pet(
         val to = if (moving || !scrolls) size else (scroll.bottom - top).coerceAtMost(size)
         view.clipBounds = if (from > 0 || to < size) Rect(0, from, size, maxOf(from, to)) else null
         view.visibility = if (to <= from) View.INVISIBLE else View.VISIBLE
+        // At the side of the screen a finger on the cat means the cat, not Android's back.
+        if (Build.VERSION.SDK_INT >= 29) view.systemGestureExclusionRects = listOf(Rect(0, 0, size, size))
     }
 
     // ---- moving it
@@ -277,7 +362,7 @@ class Pet(
                 moving = true
                 home.getLocationOnScreen(at)
                 x = (rawX - at[0] - grabX).toInt().coerceIn(0, home.width - size)
-                y = (rawY - at[1] - grabY).toInt().coerceIn(scroll.top, find.bottom - size)
+                y = (rawY - at[1] - grabY).toInt().coerceIn(scroll.top, maxOf(scroll.top, home.height - home.paddingBottom - size))
                 put()
                 val zone = ui.px(56f)
                 val inside = rawY - at[1]
@@ -337,21 +422,39 @@ class Pet(
             r.offset(column.left + scroll.left, column.top + scroll.top - down)
             if (r.contains(toX + size / 2, toY + size / 2)) return act.prefs.put(key, STEPS)
         }
-        size = dots * 24
         survey()
-        // Only lines that can be seen now, as they lie on the screen now.
-        val seen = shelves.filter { it.name == SEARCH || (it.y - down <= scroll.bottom && it.y - down - size >= scroll.top) }
-            .map { s -> if (s.name == SEARCH) s else Logic.Shelf(s.name, s.y - down, s.left, s.right, s.taken.map { Logic.Box(it.left, it.top - down, it.right, it.bottom - down) }) }
-        for (d in dots downTo maxOf(2, dots - 2)) {
-            val spot = Logic.catSpot(seen, toX, toY + size, d * 24) ?: continue
-            val s = seen.first { it.name == spot.name }
-            return act.prefs.put(key, spot.name + "|" + (spot.x - s.left) / (s.right - s.left - d * 24).coerceAtLeast(1).toFloat())
+        act.prefs.put(key, fitting { best(toX, toY, it, down) } ?: return)
+    }
+
+    /** What to save for a cat of [size] let go at [toX], [toY] on the screen, with the blocks scrolled [down]. */
+    private fun best(toX: Int, toY: Int, size: Int, down: Int): String? {
+        fun far(p: Pair<Int, Int>, y: Int) = hypot((p.first - toX).toDouble(), (p.second - y).toDouble())
+        val seen = Logic.Box(0, scroll.top + down, home.width, scroll.bottom + down)
+        val up = Logic.freeSpot(seen, taken, toX, toY + down, size)
+        val low = Logic.freeSpot(under(size), takenBelow, toX, toY, size)
+        val isLow = low != null && (up == null || far(low, toY) < far(up, toY + down))
+        val (x, y) = (if (isLow) low else up) ?: return null
+        val feet = y + size
+
+        // Close to a line it sits down on it.
+        val lines = shelves.filter { (it.name == SEARCH) == isLow && Math.abs(it.y - feet) <= ui.px(SNAP) && (isLow || it.y <= seen.bottom) }
+        val on = Logic.catSpot(lines, x, feet, size)
+        if (on != null && Math.abs(on.x - x) <= ui.px(SNAP)) {
+            val s = lines.first { it.name == on.name }
+            return on.name + "|" + (on.x - s.left) / (s.right - s.left - size).coerceAtLeast(1).toFloat()
         }
+
+        val across = x / (home.width - size).coerceAtLeast(1).toFloat()
+        if (isLow) return Logic.CatPlace(SEARCH, across, (feet - find.top) / ui.s, 0f, true).toString()
+        val block = begins.entries.lastOrNull { it.value <= y + size / 2 } ?: begins.entries.firstOrNull() ?: return null
+        return Logic.CatPlace(block.key, across, (feet - block.value) / ui.s, (feet - scroll.top) / ui.s, down == 0).toString()
     }
 
     companion object {
         const val STEPS = "steps"
         private const val SEARCH = "search"
+        /** So close to a line, the cat sits down on it. */
+        private const val SNAP = 16f
         private const val HAPPY_MS = 2200L
     }
 }

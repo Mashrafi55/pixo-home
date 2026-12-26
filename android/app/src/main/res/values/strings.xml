@@ -23,7 +23,7 @@
     <string name="move_cup_what">Steam, when you have no event</string>
     <string name="move_cat">Cat</string>
     <string name="move_cat_what">Choose what it does</string>
-    <string name="cat_note">On home, hold the cat and drag it to another line. Tap it to make it happy.</string>
+    <string name="cat_note">On home, hold the cat and drag it anywhere. It only moves aside for texts and pictures. Tap it to make it happy.</string>
     <string name="cat_home">Show the cat</string>
     <string name="cat_home_what">Off: it is gone from home</string>
     <string name="cat_back">Put it back</string>
@@ -32,7 +32,7 @@
     <string name="cat_moves">Movement</string>
     <string name="cat_moves_what">Off: it changes, but stands still</string>
     <string name="cat_all">All</string>
-    <string name="cat_all_what">Follows your steps, walks when you walk</string>
+    <string name="cat_all_what">Follows your steps and walks</string>
     <string name="cat_sleep">Asleep</string>
     <string name="cat_yawn">Yawning</string>
     <string name="cat_fly">Butterfly</string>

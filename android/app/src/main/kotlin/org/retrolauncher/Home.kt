@@ -86,6 +86,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     private val monthTitle = ui.label(act, 28f, bold = true)
     private val monthNote = ui.label(act, 20f, color = ui.pal.mid)
     private val upcoming = LinearLayout(act).apply { orientation = VERTICAL }
+    private var laterRow: List<View> = emptyList()
 
     // The one-line note (holiday and alarm) and the task list
     private val infoLeft = ui.label(act, 20f, color = ui.pal.mid)
@@ -124,7 +125,9 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     /** Every block (or row of small ones) with the place of its first view in the column. */
     private val parts = ArrayList<Pair<String, Int>>()
     private val find = field(ui.label(act, 28f, act.getString(R.string.find_app), ui.pal.mid))
-    private val pet = Pet(act, ui, this, scroll, column, find, if (has("steps")) steps.box else null) { i -> parts.lastOrNull { it.second <= i }?.first }
+    /** The first small block that is alone in its row: the other half is empty. */
+    private var lone: View? = null
+    private val pet = Pet(act, ui, this, scroll, column, find, if (has("steps")) steps.box else null, { lone }) { i -> parts.lastOrNull { it.second <= i }?.first }
     private val moreRow = row(MORE).apply { gravity = Gravity.CENTER }
     private val moreText = ui.label(act, 20f, "", ui.pal.mid)
     private val edge = rule(act, ui.pal.mid)
@@ -165,6 +168,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         ui.pressable(all)
         all.setOnClickListener { act.open(AllAppsScreen(act)) }
         addView(all, LayoutParams(MATCH, WRAP))
+        pet.below = listOf(moreRow, find, all)
         addView(pet.view, LayoutParams(0, 0)) // takes no room; it is laid out by itself, above everything
 
         // Only the clock opens Setup when held: holding the bottom of the screen belongs to the phone (Circle to Search).
@@ -241,6 +245,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
                         if (!first) parts += blocks[i] to column.childCount
                         val a = tile(blocks[i])
                         val c = blocks.getOrNull(i + 1)?.takeIf { it in Logic.SMALL }?.let { tile(it) }
+                        if (c == null && lone == null) lone = a.box
                         if (!first || !ruled) column.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
                         column.addView(pair(a, c), lp(MATCH, WRAP, top = if (first) 2f else 0f))
                         first = false
@@ -359,42 +364,48 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         }
     }
 
+    /** Leaves [v], a line of the notifications or of the coming events, out of this layout. */
+    private fun leaveOut(v: View) {
+        val p = v.layoutParams as LayoutParams
+        moved += Triple(v, p.height, p.topMargin)
+        p.height = 0
+        p.topMargin = 0
+        v.forceLayout()
+        (v.parent as View).forceLayout()
+    }
+
     /**
-     * When only a little room is missing for the last row of apps, the heading of the notifications gives its place:
+     * When only a little room is missing for a row of apps, the heading of the notifications gives its place:
      * they are all there to see, so it says nothing new. True if it did.
      */
     private fun noHeading(room: Int): Boolean {
         val head = alertHead ?: return false
-        val i = from.indexOfLast { it.first == "apps" }
-        if (i < 0 || blocks.indexOf("alerts") > blocks.indexOf("apps")) return false
-        if (ends[i] - room !in 1..head.measuredHeight) return false
-        val p = head.layoutParams as LayoutParams
-        moved += Triple(head, p.height, p.topMargin)
-        p.height = 0
-        head.forceLayout()
-        alerts.forceLayout()
+        if (blocks.indexOf("alerts") > blocks.indexOf("apps")) return false
+        if (from.indices.none { from[it].first == "apps" && ends[it] - room in 1..head.measuredHeight }) return false
+        leaveOut(head)
         return true
     }
 
     /**
      * The first row of apps stays on the first page: when notifications above it take its place, the oldest of them
-     * are left out here, down to one. Their number stays in the heading. True if any was left out.
+     * are left out here, as many as needed. If that is not enough, the second coming event goes too, and one line of the
+     * notifications stays: the only one without its heading, or the heading with their number. True if any was left
+     * out; if it would not help, all of them stay.
      */
     private fun fewerAlerts(room: Int): Boolean {
         val i = from.indexOfFirst { it.first == "apps" }
-        if (i < 0 || alertRows.size < 2 || blocks.indexOf("alerts") > blocks.indexOf("apps")) return false
+        if (i < 0 || alertRows.isEmpty() || blocks.indexOf("alerts") > blocks.indexOf("apps")) return false
         var over = ends[i] - room
         if (over <= 0) return false
-        for (v in alertRows.drop(1).reversed()) {
-            val p = v.layoutParams as LayoutParams
-            moved += Triple(v, p.height, p.topMargin)
-            over -= v.measuredHeight + p.topMargin
-            p.height = 0
-            p.topMargin = 0
-            v.forceLayout()
+        val later = if (blocks.indexOf("upcoming") < blocks.indexOf("apps")) laterRow else emptyList()
+        val can = if (alertRows.size == 1) listOfNotNull(alertHead) + later else alertRows.drop(1).reversed() + later + alertRows[0]
+        fun tall(v: View) = v.measuredHeight + (v.layoutParams as LayoutParams).topMargin
+        if (can.sumOf { tall(it) } < over) return false
+        for (v in can) {
+            over -= tall(v)
+            leaveOut(v)
             if (over <= 0) break
         }
-        alerts.forceLayout()
         return true
     }
 
@@ -406,7 +417,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         }
         val was = moved.isNotEmpty()
         for ((v, _, _) in moved) (v.parent as? View)?.let {
-            if (it !== alerts && it !== favourites) return@let
+            if (it !== alerts && it !== favourites && it !== upcoming) return@let
             v.forceLayout()
             it.forceLayout()
         }
@@ -994,6 +1005,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         }
         if (has("upcoming")) {
             upcoming.removeAllViews()
+            laterRow = emptyList()
             upcoming.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
             fun line(left: String, right: String, onTap: (() -> Unit)?) {
                 val r = row(46f)
@@ -1012,6 +1024,8 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
                 list.isEmpty() -> line(act.getString(R.string.nothing_else), act.getString(R.string.next_30_days), null)
                 else -> for (u in list) line(u.title, whenText(u.time, u.allDay)) { openCalendar(u.time) }
             }
+            // The second one with its line.
+            if (upcoming.childCount == 5) laterRow = listOf(upcoming.getChildAt(3), upcoming.getChildAt(4))
         }
     }
 
