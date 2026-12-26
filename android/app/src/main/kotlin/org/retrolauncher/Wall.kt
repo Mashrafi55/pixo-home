@@ -467,6 +467,8 @@ object PhoneWall {
         val h = act.window.decorView.height
         if (w == 0 || h < w) return
         val prefs = act.prefs
+        // For most people the phone's wallpapers are none of our business: then nothing is asked or started at all.
+        if (!prefs.matchWall && prefs.number("lockWallId") <= 0 && !leaves(prefs)) return
         val ui = act.ui
         val home = prefs.text("homeWall").orEmpty()
         val look = "${prefs.colour} $home $w $h"
@@ -505,6 +507,7 @@ object PhoneWall {
     /** Our picture on the lock screen leaves together with us. Then the lock screen shows the phone's own wallpaper again. */
     private fun settleLock(ctx: Context, prefs: Prefs, wm: WallpaperManager) {
         val watched = prefs.number("lockWatched") > 0
+        if (!watched && prefs.number("lockWallId") <= 0) return
         val step = Logic.lockStep(isDefault(ctx), ownsLock(prefs, wm), watched)
         if (step == Logic.LockStep.TAKE_OFF) {
             wm.clear(WallpaperManager.FLAG_LOCK)
