@@ -78,6 +78,7 @@ class NotifyService : NotificationListenerService() {
             hidden.remove(sbn.key)
         }
         recount()
+        PhoneWall.glance(applicationContext)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) = recount()

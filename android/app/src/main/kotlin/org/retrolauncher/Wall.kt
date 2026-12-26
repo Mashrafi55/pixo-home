@@ -20,6 +20,7 @@ import android.graphics.drawable.Drawable
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -433,6 +434,16 @@ object PhoneWall {
         }
     }
 
+    private var glanced = 0L
+
+    /** Something else woke the launcher while it was away: a chance to look before [WallJob] does. At most once a minute. */
+    fun glance(ctx: Context) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - glanced < 60_000 && glanced != 0L) return
+        glanced = now
+        if (Prefs(ctx).number("homeWallId") > 0) thread { check(ctx) }
+    }
+
     /** The same without a screen: only takes our picture off when this is no longer the launcher. Not for the main thread. */
     fun check(ctx: Context) = synchronized(this) {
         val prefs = Prefs(ctx)
@@ -444,8 +455,9 @@ object PhoneWall {
         WallJob.set(ctx, prefs.number("homeWallId") > 0)
     }
 
-    /** Android's own way, clear(), would take the lock screen's picture away too. */
+    /** Newer Android knows itself which picture belongs to this phone. On older ones clear() would take the lock screen's picture away too. */
     private fun factory(wm: WallpaperManager) {
+        if (Build.VERSION.SDK_INT >= 34) return wm.clear(WallpaperManager.FLAG_SYSTEM)
         val d = wm.getBuiltInDrawable(WallpaperManager.FLAG_SYSTEM)
         if (d == null || d.intrinsicWidth <= 0 || d.intrinsicHeight <= 0) return wm.clear(WallpaperManager.FLAG_SYSTEM)
         val bmp = Bitmap.createBitmap(d.intrinsicWidth, d.intrinsicHeight, Bitmap.Config.ARGB_8888)
