@@ -107,9 +107,12 @@ class Prefs(ctx: Context) {
         get() = pausedList.of(sp.getString("pausedApps", null))
         set(v) = sp.edit().putString("pausedApps", v.joinToString("\n")).apply()
 
-    /** The phone's own wallpaper looks like home for as long as this is the default launcher. */
+    /**
+     * The phone's own wallpaper looks like home for as long as this is the default launcher. Off until it is asked for,
+     * because the old wallpaper cannot be saved. It used to start by itself: where it did, it stays on.
+     */
     var matchWall: Boolean
-        get() = sp.getBoolean("matchWall", true)
+        get() = sp.getBoolean("matchWall", number("homeWallId") > 0)
         set(v) = sp.edit().putBoolean("matchWall", v).apply()
 
     /** The colour of the lock screen's picture, or null for the same as home. */

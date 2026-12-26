@@ -65,9 +65,11 @@ Six colours, five clocks, four fonts, three layouts and four icon styles, in any
 <img src="screens/show/walls-4.png" width="400" alt="City, Forest, Night">
 </p>
 
-While Pixo Home is your default launcher, the whole phone matches. The lock screen can match too, or have its own picture and colour.
+**Your own wallpaper stays.** Pixo Home draws these pictures on its own home screen and leaves the phone's wallpaper alone, so it is still there when you leave.
 
-**Keep a copy of your own wallpaper first.** Pixo Home replaces the one on your home screen, and Android lets no app save it. Pick your photo in **Setup > Wallpaper** and it comes back when you choose another launcher, within about 15 minutes. Without a photo, the factory wallpaper comes back. To leave your wallpaper alone, switch off **One wallpaper everywhere** there.
+While you swipe apps away, Android shows the phone's own wallpaper for a moment. If you want Pixo's picture there too, switch on **Match phone wallpaper** in **Setup > Wallpaper**. It replaces the wallpaper behind your home screen, not the one on your lock screen. Android lets no app save the old one, so Pixo Home first asks for the photo to bring back later.
+
+**The lock screen is separate.** It stays as it is until you choose a picture and a colour for it. Pixo's lock screen picture goes when you choose another launcher, within about 15 minutes.
 
 <p align="center">
 <img src="screens/show/everywhere.png" width="400" alt="The lily on home and on the lock screen">

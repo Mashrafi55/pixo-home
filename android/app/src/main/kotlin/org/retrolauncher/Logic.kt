@@ -408,6 +408,18 @@ object Logic {
         else -> WallStep.NOTHING
     }
 
+    enum class LockStep { STAY, WATCH, TAKE_OFF }
+
+    /**
+     * What to do with a lock screen picture. Only [ours] is ever touched, and it goes when this launcher was the default
+     * while it was there ([watched]) and is not any more. Without ever being the default, the picture simply stays.
+     */
+    fun lockStep(isDefault: Boolean, ours: Boolean, watched: Boolean): LockStep = when {
+        !ours -> LockStep.STAY
+        isDefault -> LockStep.WATCH
+        else -> if (watched) LockStep.TAKE_OFF else LockStep.STAY
+    }
+
     /** The middle part of a [w] x [h] picture with the shape of the screen: left, top, width, height. */
     fun middle(w: Int, h: Int, screenW: Int, screenH: Int): IntArray {
         val cw = minOf(w.toLong(), h.toLong() * screenW / screenH).toInt().coerceAtLeast(1)

@@ -486,6 +486,7 @@ object PhoneWall {
                             prefs.put("lockLook", lockNow)
                         }
                     }
+                    settleLock(ctx, prefs, wm)
                     if (settle(ctx, prefs, wm, look) == Logic.WallStep.APPLY) {
                         val id = put(wm, ui, home, SceneGround.HOME, w, h, WallpaperManager.FLAG_SYSTEM)
                         if (id != 0) {
@@ -496,10 +497,25 @@ object PhoneWall {
                 } catch (e: Exception) {
                     // Not allowed on this phone: its wallpaper stays as it was.
                 }
-                WallJob.set(ctx, prefs.number("homeWallId") > 0)
+                WallJob.set(ctx, leaves(prefs))
             }
         }
     }
+
+    /** Our picture on the lock screen leaves together with us. Then the lock screen shows the phone's own wallpaper again. */
+    private fun settleLock(ctx: Context, prefs: Prefs, wm: WallpaperManager) {
+        val watched = prefs.number("lockWatched") > 0
+        val step = Logic.lockStep(isDefault(ctx), ownsLock(prefs, wm), watched)
+        if (step == Logic.LockStep.TAKE_OFF) {
+            wm.clear(WallpaperManager.FLAG_LOCK)
+            prefs.put("lockWallId", 0L)
+        }
+        val now = step == Logic.LockStep.WATCH
+        if (now != watched) prefs.put("lockWatched", if (now) 1L else 0L)
+    }
+
+    /** Something of ours is on the phone that has to go when this is no longer the launcher. */
+    private fun leaves(prefs: Prefs) = prefs.number("homeWallId") > 0 || prefs.number("lockWatched") > 0
 
     private var glanced = 0L
 
@@ -508,18 +524,20 @@ object PhoneWall {
         val now = SystemClock.elapsedRealtime()
         if (now - glanced < 60_000 && glanced != 0L) return
         glanced = now
-        if (Prefs(ctx).number("homeWallId") > 0) thread { check(ctx) }
+        if (leaves(Prefs(ctx))) thread { check(ctx) }
     }
 
-    /** The same without a screen: only takes our picture off when this is no longer the launcher. Not for the main thread. */
+    /** The same without a screen: only takes our pictures off when this is no longer the launcher. Not for the main thread. */
     fun check(ctx: Context) = synchronized(this) {
         val prefs = Prefs(ctx)
         try {
-            settle(ctx, prefs, WallpaperManager.getInstance(ctx), prefs.text("homeWallLook"))
+            val wm = WallpaperManager.getInstance(ctx)
+            settle(ctx, prefs, wm, prefs.text("homeWallLook"))
+            settleLock(ctx, prefs, wm)
         } catch (e: Exception) {
             // Tried again next time.
         }
-        WallJob.set(ctx, prefs.number("homeWallId") > 0)
+        WallJob.set(ctx, leaves(prefs))
     }
 
     /** Newer Android knows itself which picture belongs to this phone. On older ones clear() would take the lock screen's picture away too. */
@@ -609,6 +627,9 @@ class WallScreen(act: HomeActivity, private var forLock: Boolean = false) : Scre
     private var shown = ui
     private var sure = false
     private var busy = false
+    /** The question before the phone's own wallpaper is replaced, and that its photo is being picked now. */
+    private var asks = false
+    private var picking = false
 
     init {
         addView(ui.label(act, 40f, act.getString(R.string.wallpaper), bold = true), LayoutParams(MATCH, WRAP))
@@ -628,6 +649,7 @@ class WallScreen(act: HomeActivity, private var forLock: Boolean = false) : Scre
         tabs.addView(segmented(act, ui, listOf("home" to act.getString(R.string.wall_home), "lock" to act.getString(R.string.wall_lock)), if (forLock) "lock" else "home") {
             forLock = it == "lock"
             sure = false
+            asks = false
             fill()
         }, LayoutParams(MATCH, WRAP))
         shown = if (forLock && colour != null) Ui(act, act.prefs, colour!!) else ui
@@ -719,20 +741,29 @@ class WallScreen(act: HomeActivity, private var forLock: Boolean = false) : Scre
         if (!forLock) {
             val on = act.prefs.matchWall
             val own = PhoneWall.kept(act).exists()
-            note(if (!on) R.string.phone_wall_off else if (act.isDefaultLauncher()) R.string.phone_wall_on else R.string.phone_wall_later)
-            fun line(name: Int, value: Int, tap: () -> Unit) {
+            note(if (asks) R.string.phone_wall_ask else if (!on) R.string.phone_wall_off else if (act.isDefaultLauncher()) (if (own) R.string.phone_wall_on_photo else R.string.phone_wall_on) else R.string.phone_wall_later)
+            fun line(name: Int, value: Int?, tap: () -> Unit) {
                 foot.addView(rule(act, ui.pal.line), lp(MATCH, ui.px(1f), top = if (foot.childCount == 1) 10f else 0f))
                 val r = row(48f)
                 r.addView(ui.label(act, 26f, act.getString(name), bold = true).also { fitTogether(it) }, lp(0, WRAP, 1f))
-                r.addView(ui.label(act, 20f, act.getString(value), ui.pal.mid))
+                if (value != null) r.addView(ui.label(act, 20f, act.getString(value), ui.pal.mid))
                 ui.pressable(r)
                 r.setOnClickListener { tap() }
                 foot.addView(r, LayoutParams(MATCH, WRAP))
             }
             line(R.string.phone_wall, if (on) R.string.on else R.string.off) {
-                act.prefs.matchWall = !on
-                PhoneWall.sync(act)
-                footer()
+                if (on || own) match(!on)
+                else {
+                    asks = !asks
+                    footer()
+                }
+            }
+            if (asks) {
+                line(R.string.phone_wall_photo, null) {
+                    picking = true
+                    act.pickPhoto()
+                }
+                line(R.string.phone_wall_without, null) { match(true) }
             }
             if (on) line(R.string.wall_back, if (own) R.string.wall_back_own else R.string.wall_back_factory) {
                 if (own) {
@@ -770,8 +801,18 @@ class WallScreen(act: HomeActivity, private var forLock: Boolean = false) : Scre
         }
     }
 
+    private fun match(on: Boolean) {
+        asks = false
+        picking = false
+        act.prefs.matchWall = on
+        PhoneWall.sync(act)
+        footer()
+    }
+
     /** A photo to come back to was picked, or could not be read. */
     fun picked(ok: Boolean) {
+        if (ok && picking && asks) return match(true)
+        picking = false
         if (!ok) Toast.makeText(act, R.string.wall_photo_failed, Toast.LENGTH_SHORT).show()
         if (!forLock) footer()
     }

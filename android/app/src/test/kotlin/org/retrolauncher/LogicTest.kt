@@ -490,6 +490,14 @@ class LogicTest {
         assertEquals(Logic.WallStep.FORGET, step(true, false, true, false))
     }
 
+    @Test fun ourLockPictureLeavesWithUs() {
+        assertEquals(Logic.LockStep.WATCH, Logic.lockStep(true, true, false))
+        assertEquals(Logic.LockStep.WATCH, Logic.lockStep(true, true, true))
+        assertEquals(Logic.LockStep.TAKE_OFF, Logic.lockStep(false, true, true))
+        assertEquals(Logic.LockStep.STAY, Logic.lockStep(false, true, false)) // never was the default launcher
+        for (d in listOf(true, false)) for (w in listOf(true, false)) assertEquals(Logic.LockStep.STAY, Logic.lockStep(d, false, w)) // someone's own
+    }
+
     @Test fun aPhotoIsCutToTheScreen() {
         assertEquals(listOf(1550, 0, 900, 2000), Logic.middle(4000, 2000, 1080, 2400).toList())
         assertEquals(listOf(0, 800, 1080, 2400), Logic.middle(1080, 4000, 1080, 2400).toList())
