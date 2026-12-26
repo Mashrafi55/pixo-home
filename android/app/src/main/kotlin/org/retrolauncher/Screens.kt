@@ -453,6 +453,7 @@ class SetupScreen(act: HomeActivity) : Screen(act) {
             act.homeChanged()
         }
         setting(s(R.string.edit_home), s(R.string.edit_home_what)) { act.open(EditHomeScreen(act)) { SetupScreen(act) } }
+        setting(s(R.string.arrange_apps), s(R.string.arrange_apps_what)) { act.open(EditAppsScreen(act)) { SetupScreen(act) } }
         val open = Logic.parseTasks(act.prefs.text("tasks")).count { !it.done }
         setting(s(R.string.tasks), if (open == 0) "" else s(R.string.tasks_left).format(open)) { act.open(TasksScreen(act)) { SetupScreen(act) } }
         if (Edition.FULL) setting(s(R.string.notification_counts), s(if (NotifyService.allowed(act)) R.string.on else R.string.off)) { act.open(NotifyAccessScreen(act)) { SetupScreen(act) } }
@@ -512,7 +513,7 @@ class PlaceScreen(act: HomeActivity) : Screen(act) {
         addView(Space(act), LayoutParams(MATCH, ui.px(12f)))
         addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
         addView(field(edit), lp(MATCH, WRAP, top = 6f))
-        addView(results, lp(MATCH, WRAP, top = 16f))
+        addView(scrolling(results), lp(MATCH, 0, 1f, top = 16f)) // the keyboard leaves little room on a small phone
         edit.imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         edit.setOnEditorActionListener { _, _, _ ->
             if (typed.length >= 2) search()

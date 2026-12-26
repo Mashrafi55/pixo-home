@@ -248,15 +248,16 @@
     <string name="signal_desc">Mobile signal %d of 4</string>
     <string name="calendar">Calendar</string>
     <string name="edit_home">Edit home</string>
-    <string name="edit_home_what">Move, add, remove</string>
+    <string name="edit_home_what">Clock, weather, blocks</string>
     <string name="edit_home_note">Hold a block and drag it to move it. Switch it off to remove it. On home you can hold and drag them too.</string>
     <string name="done">Done</string>
     <string name="arrange_apps">Arrange apps</string>
+    <string name="arrange_apps_what">Move, add, remove</string>
     <string name="arrange_note">Drag an app to move it. Tap an empty place to add one.</string>
     <string name="add_app">Add an app</string>
     <string name="selected">%s is selected</string>
     <string name="none_selected">Tap an app to select it</string>
-    <string name="places_used">%1$d of %2$d places used</string>
+    <string name="places_used">%1$d of %2$d used</string>
     <string name="remove_selected">Remove from home</string>
     <plurals name="holidays_count">
         <item quantity="one">%d holiday</item>
@@ -332,7 +333,7 @@
     <string name="help_apps">Hold an app</string>
     <string name="help_apps_text">You can add it to home, pause it, change its icon or uninstall it. A paused app turns faint and does not open from Pixo until you unpause it. On home, keep holding and drag to move it.</string>
     <string name="help_home">Your home</string>
-    <string name="help_home_text">Hold a block and drag it to a new place. Edit home adds and removes blocks.\nTap the time to change the clock, hold it for Setup.\nTap the weather for your weather app, hold it to change the place.</string>
+    <string name="help_home_text">Hold a block and drag it to a new place. Edit home adds and removes blocks, Arrange apps does the same for apps.\nTap the time to change the clock, hold it for Setup.\nTap the weather for your weather app, hold it to change the place.</string>
     <string name="help_cat_text">Tap it to make it happy. Hold it and drag it anywhere. It follows your steps during the day.</string>
     <string name="help_notes_text">Tap one to open it, swipe it to the side to clear it. The music buttons can be swiped away too. Both need notification access.</string>
     <string name="help_lock_text">Tap an empty part of home twice. Switch it on in Setup first.</string>

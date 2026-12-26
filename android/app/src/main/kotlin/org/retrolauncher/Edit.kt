@@ -84,7 +84,8 @@ class EditHomeScreen(act: HomeActivity) : Screen(act) {
         scroll.addView(inside, LayoutParams(MATCH, WRAP))
         addView(scroll, lp(MATCH, 0, 1f, top = 12f))
         val apps = row(48f)
-        apps.addView(ui.label(act, 28f, act.getString(R.string.arrange_apps), bold = true), lp(0, WRAP, 1f))
+        apps.addView(ui.label(act, 28f, act.getString(R.string.arrange_apps), bold = true).also { fitTogether(it) }, lp(0, WRAP, 1f))
+        apps.addView(ui.label(act, 20f, act.getString(R.string.arrange_apps_what) + " >", ui.pal.mid))
         ui.pressable(apps)
         apps.setOnClickListener { act.open(EditAppsScreen(act)) { EditHomeScreen(act) } }
         addView(apps, LayoutParams(MATCH, WRAP))
@@ -164,7 +165,7 @@ class EditAppsScreen(act: HomeActivity) : Screen(act) {
         addView(Space(act), LayoutParams(MATCH, 0, 1f))
         val info = row(0f)
         info.addView(status, lp(0, WRAP, 1f))
-        info.addView(used)
+        info.addView(used, lp(WRAP, WRAP, left = 12f))
         addView(info, LayoutParams(MATCH, WRAP))
         remove.gravity = Gravity.CENTER
         remove.setOnClickListener {
