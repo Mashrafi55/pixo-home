@@ -106,6 +106,8 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     private val controls = LinearLayout(act)
     private val alerts = LinearLayout(act).apply { orientation = VERTICAL }
     private val alertRows = ArrayList<View>()
+    /** The heading of the notifications, while every one of them is shown under it. */
+    private var alertHead: View? = null
 
     private var loadedAt = 0L
     private var shownDay = -1
@@ -358,6 +360,23 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     }
 
     /**
+     * When only a little room is missing for the last row of apps, the heading of the notifications gives its place:
+     * they are all there to see, so it says nothing new. True if it did.
+     */
+    private fun noHeading(room: Int): Boolean {
+        val head = alertHead ?: return false
+        val i = from.indexOfLast { it.first == "apps" }
+        if (i < 0 || blocks.indexOf("alerts") > blocks.indexOf("apps")) return false
+        if (ends[i] - room !in 1..head.measuredHeight) return false
+        val p = head.layoutParams as LayoutParams
+        moved += Triple(head, p.height, p.topMargin)
+        p.height = 0
+        head.forceLayout()
+        alerts.forceLayout()
+        return true
+    }
+
+    /**
      * The first row of apps stays on the first page: when notifications above it take its place, the oldest of them
      * are left out here, down to one. Their number stays in the heading. True if any was left out.
      */
@@ -386,9 +405,10 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             it.topMargin = top
         }
         val was = moved.isNotEmpty()
-        for ((v, _, _) in moved) if (v.parent === alerts) {
+        for ((v, _, _) in moved) (v.parent as? View)?.let {
+            if (it !== alerts && it !== favourites) return@let
             v.forceLayout()
-            alerts.forceLayout()
+            it.forceLayout()
         }
         moved.clear()
         moreBox.layoutParams.height = 0
@@ -399,7 +419,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         cut = false
         scan()
         val more = ui.px(MORE)
-        if (Logic.fold(scroll.measuredHeight, tops, ends, 0).first >= 0 && fewerAlerts(scroll.measuredHeight - more)) {
+        if (Logic.fold(scroll.measuredHeight, tops, ends, 0).first >= 0 && (noHeading(scroll.measuredHeight - more) || fewerAlerts(scroll.measuredHeight - more))) {
             again()
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             scan()
@@ -414,8 +434,10 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         showMore() // with this layout and not one picture later
         if (push > 0) {
             // The free room goes around the apps when they come first, otherwise above the block.
-            val spaces = (0 until from[at].second).map { column.getChildAt(it) }.filter { it is Space }
-            val takers = spaces.ifEmpty { listOf(column.getChildAt(from[at].second)) }
+            // A later row of apps goes down alone; the rows above it stay where they are.
+            val row = if (from[at].first == "apps") at - from.indexOfFirst { it.first == "apps" } else 0
+            val spaces = if (row > 0) emptyList() else (0 until from[at].second).map { column.getChildAt(it) }.filter { it is Space }
+            val takers = spaces.ifEmpty { listOf(if (row > 0) favourites.getChildAt(row) else column.getChildAt(from[at].second)) }
             takers.forEachIndexed { i, v ->
                 val p = v.layoutParams as LayoutParams
                 moved += Triple(v, p.height, p.topMargin)
@@ -423,6 +445,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
                 if (v is Space && spaces.isNotEmpty()) p.height += share else p.topMargin += share
                 v.forceLayout()
             }
+            if (row > 0) favourites.forceLayout()
         }
         again()
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
@@ -537,6 +560,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         val list = NotifyService.alerts.filter { !it.seen } // ones already looked at stay out of the way
         alerts.removeAllViews()
         alertRows.clear()
+        alertHead = null
         // Like the music block, it takes no room when there is nothing new.
         alerts.visibility = if (allowed && list.isEmpty()) GONE else VISIBLE
         if (allowed && list.isEmpty()) return
@@ -561,6 +585,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             alerts.addView(whole, LayoutParams(MATCH, WRAP))
         }
         alerts.addView(rule(act, ui.pal.line), lp(MATCH, ui.px(1f), top = 4f))
+        if (allowed && list.size == alertRows.size) alertHead = head
     }
 
     /** The home screen came into view or left it: music is only watched while it can be seen. */
