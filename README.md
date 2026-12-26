@@ -19,7 +19,7 @@
 </tr>
 </table>
 
-Five colours, five clocks, four fonts, three layouts and ten pixel wallpapers, in any mix:
+Six colours, five clocks, four fonts, three layouts and eleven pixel wallpapers, in any mix:
 
 <table>
 <tr>

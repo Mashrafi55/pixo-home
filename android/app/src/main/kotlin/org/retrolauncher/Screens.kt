@@ -354,7 +354,7 @@ class SetupScreen(act: HomeActivity) : Screen(act) {
 
         col.addView(ui.label(act, 44f, act.getString(R.string.setup), bold = true), LayoutParams(MATCH, WRAP))
         fun s(id: Int) = act.getString(id)
-        choice(col, R.string.colour, listOf("green" to s(R.string.green), "paper" to s(R.string.paper), "cream" to s(R.string.cream), "pink" to s(R.string.pink), "night" to s(R.string.night)), act.prefs.colour) {
+        choice(col, R.string.colour, listOf("green" to s(R.string.green), "paper" to s(R.string.paper), "cream" to s(R.string.cream), "pink" to s(R.string.pink), "night" to s(R.string.night), "navy" to s(R.string.navy)), act.prefs.colour) {
             act.prefs.colour = it
             act.restyle()
         }

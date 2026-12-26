@@ -261,11 +261,18 @@ class Scene private constructor(private val w: Int, private val h: Int) {
         for ((x, y) in listOf(9 to 0, 9 to 1, 9 to 2, 10 to 2)) block(x, at(.54f) + y * k, .18f)
     }
 
+    /** White lilies. On short screens the lowest leaves are cut off, so that the clock keeps its empty place. */
+    private fun lily(shades: FloatArray) {
+        val top = max(h - Lily.ROWS, at(.36f))
+        Lily.read { x, y, n, shade -> if (shade != 0) box(x, top + y, n, 1, shades[shade]) }
+    }
+
     companion object {
         const val COLS = 108
 
         /** Key and name of every picture, in the order they are offered. */
         val ALL = listOf(
+            "lily" to R.string.wall_lily,
             "hills" to R.string.wall_hills, "mountains" to R.string.wall_mountains, "village" to R.string.wall_village,
             "sea" to R.string.wall_sea, "city" to R.string.wall_city, "forest" to R.string.wall_forest,
             "night" to R.string.wall_night, "rain" to R.string.wall_rain, "planet" to R.string.wall_planet,
@@ -286,6 +293,10 @@ class Scene private constructor(private val w: Int, private val h: Int) {
                 "rain" -> s.rain()
                 "planet" -> s.planet()
                 "blocks" -> s.blocks()
+                "lily" -> {
+                    val faint = strength <= SceneGround.HOME
+                    s.lily(if (ui.pal.dark) if (faint) Lily.DARK_HOME else Lily.DARK else if (faint) Lily.LIGHT_HOME else Lily.LIGHT)
+                }
             }
             val a = ui.pal.ground
             val b = ui.pal.ink

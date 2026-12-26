@@ -655,4 +655,16 @@ class LogicTest {
         assertEquals(22, Logic.untilTurn(0, 0, 22))
         for (m in Moves.entries) assertEquals(m.key, true, m.first < m.every)
     }
+
+    @Test
+    fun lilyFillsItsRows() {
+        val wide = IntArray(Lily.ROWS)
+        Lily.read { x, y, n, shade ->
+            assertEquals(wide[y], x)
+            wide[y] += n
+            assertTrue(shade in Lily.DARK.indices)
+        }
+        assertTrue(wide.all { it == Scene.COLS })
+        for (s in listOf(Lily.DARK, Lily.LIGHT, Lily.DARK_HOME, Lily.LIGHT_HOME)) assertEquals(7, s.size)
+    }
 }

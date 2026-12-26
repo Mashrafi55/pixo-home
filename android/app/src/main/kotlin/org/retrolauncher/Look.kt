@@ -32,6 +32,7 @@ val PALETTES: Map<String, Palette> = mapOf(
     "cream" to Palette(0xFFEDD79B.toInt(), 0xFF2B210C.toInt(), 0xFF65501F.toInt(), 0x142B210C, 0x382B210C, false),
     "pink" to Palette(0xFFF0BAC8.toInt(), 0xFF33101D.toInt(), 0xFF73324A.toInt(), 0x1433101D, 0x3833101D, false),
     "night" to Palette(0xFF1D211B.toInt(), 0xFFC3CCAA.toInt(), 0xFF8F987C.toInt(), 0x17C3CCAA, 0x42C3CCAA, true),
+    "navy" to Palette(0xFF111B30.toInt(), 0xFFD3DFF0.toInt(), 0xFFA3B2CC.toInt(), 0x17D3DFF0, 0x42D3DFF0, true),
 )
 
 val FONTS: Map<String, FontSpec> = mapOf(
