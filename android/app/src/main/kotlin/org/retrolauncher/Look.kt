@@ -41,7 +41,20 @@ val FONTS: Map<String, FontSpec> = mapOf(
     "type" to FontSpec("spacemono.ttf", "spacemono_bold.ttf", .62f, null, null),
 )
 
+/** A saved list of app keys. It is asked for once per app row, so it is only taken apart again when the saved text is another one. */
+class SavedList {
+    private var last: Pair<String?, List<String>> = null to emptyList()
+
+    fun of(now: String?): List<String> {
+        val was = last
+        if (now === was.first) return was.second
+        return now?.split('\n')?.filter { it.isNotEmpty() }.orEmpty().also { last = now to it }
+    }
+}
+
 class Prefs(ctx: Context) {
+    private val focusList = SavedList()
+    private val pausedList = SavedList()
     private val sp: SharedPreferences = ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE)
 
     var colour: String
@@ -71,12 +84,12 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("focusCode", true)
         set(v) = sp.edit().putBoolean("focusCode", v).apply()
     var focusApps: List<String>
-        get() = sp.getString("focusApps", null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
+        get() = focusList.of(sp.getString("focusApps", null))
         set(v) = sp.edit().putString("focusApps", v.joinToString("\n")).apply()
 
     /** Apps paused by hand from their menu. They stay paused until they are unpaused. */
     var pausedApps: List<String>
-        get() = sp.getString("pausedApps", null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
+        get() = pausedList.of(sp.getString("pausedApps", null))
         set(v) = sp.edit().putString("pausedApps", v.joinToString("\n")).apply()
 
     /** The phone's own wallpaper looks like home for as long as this is the default launcher. */

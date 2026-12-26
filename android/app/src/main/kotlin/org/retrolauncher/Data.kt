@@ -701,12 +701,19 @@ class SignalStyle private constructor(
 
         private fun pixels(shots: List<IntArray>): List<Array<String>>? {
             // The edges of the full icon, without the empty space around it.
-            val inside = shots[4].indices.filter { shots[4][it] ushr 24 > 127 }
-            if (inside.isEmpty()) return null
-            val left = inside.minOf { it % SHOT }
-            val right = inside.maxOf { it % SHOT } + 1
-            val top = inside.first() / SHOT
-            val bottom = inside.last() / SHOT + 1
+            // Plain loops: this runs while the launcher starts.
+            var left = SHOT
+            var right = 0
+            var top = SHOT
+            var bottom = 0
+            val full = shots[4]
+            for (y in 0 until SHOT) for (x in 0 until SHOT) if (full[y * SHOT + x] ushr 24 > 127) {
+                if (x < left) left = x
+                if (x >= right) right = x + 1
+                if (y < top) top = y
+                bottom = y + 1
+            }
+            if (right == 0) return null
             val w = (ROWS * (right - left) / (bottom - top).toFloat()).roundToInt()
             if (w !in 5..16) return null
             val covers = shots.map { px ->

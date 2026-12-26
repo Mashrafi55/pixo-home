@@ -288,10 +288,18 @@ class Scene private constructor(private val w: Int, private val h: Int) {
             }
             val a = ui.pal.ground
             val b = ui.pal.ink
-            val px = IntArray(s.cells.size) { i ->
-                val k = s.cells[i] * strength
-                fun c(f: (Int) -> Int) = (f(a) + (f(b) - f(a)) * k).roundToInt()
-                Color.rgb(c(Color::red), c(Color::green), c(Color::blue))
+            // Neighbours mostly have the same ink, so a colour is only mixed where it changes. Home is drawn with this while it starts.
+            val px = IntArray(s.cells.size)
+            var ink = 0f
+            var colour = Color.rgb(Color.red(a), Color.green(a), Color.blue(a))
+            for (i in px.indices) {
+                if (s.cells[i] != ink) {
+                    ink = s.cells[i]
+                    val k = ink * strength
+                    fun c(f: (Int) -> Int) = (f(a) + (f(b) - f(a)) * k).roundToInt()
+                    colour = Color.rgb(c(Color::red), c(Color::green), c(Color::blue))
+                }
+                px[i] = colour
             }
             return Bitmap.createBitmap(px, COLS, rows, Bitmap.Config.ARGB_8888).apply { setHasAlpha(false) }
         }
