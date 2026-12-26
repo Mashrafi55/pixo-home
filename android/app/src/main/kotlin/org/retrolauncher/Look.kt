@@ -24,7 +24,7 @@ import kotlin.math.roundToInt
 class Palette(val ground: Int, val ink: Int, val mid: Int, val ghost: Int, val line: Int, val dark: Boolean)
 
 /** [k] scales text so every font fills about the same space. */
-class FontSpec(val file: String, val boldFile: String?, val k: Float, val weight: Int?, val boldWeight: Int?)
+class FontSpec(val file: String, val boldFile: String?, val k: Float)
 
 val PALETTES: Map<String, Palette> = mapOf(
     "green" to Palette(0xFFC3CCAA.toInt(), 0xFF1C2416.toInt(), 0xFF4A563E.toInt(), 0x171C2416, 0x3D1C2416, false),
@@ -35,11 +35,15 @@ val PALETTES: Map<String, Palette> = mapOf(
     "navy" to Palette(0xFF111B30.toInt(), 0xFFD3DFF0.toInt(), 0xFFA3B2CC.toInt(), 0x17D3DFF0, 0x42D3DFF0, true),
 )
 
+private const val LCD_BOLD = "handjet_600.ttf"
+
 val FONTS: Map<String, FontSpec> = mapOf(
-    "lcd" to FontSpec("handjet.ttf", null, 1f, 500, 600),
-    "pixel" to FontSpec("jersey15.ttf", null, .9f, null, null),
-    "dot" to FontSpec("dotgothic16.ttf", null, .76f, null, null),
-    "type" to FontSpec("spacemono.ttf", "spacemono_bold.ttf", .62f, null, null),
+    // Handjet is made as one file with every weight in it. Working two out at each start took Android a quarter of
+    // the whole start, so these are its weights 500 and 600 as plain files (fontTools, varLib.instancer).
+    "lcd" to FontSpec("handjet_500.ttf", LCD_BOLD, 1f),
+    "pixel" to FontSpec("jersey15.ttf", null, .9f),
+    "dot" to FontSpec("dotgothic16.ttf", null, .76f),
+    "type" to FontSpec("spacemono.ttf", "spacemono_bold.ttf", .62f),
 )
 
 /** A saved list of app keys. It is asked for once per app row, so it is only taken apart again when the saved text is another one. */
@@ -176,11 +180,10 @@ class Ui(ctx: Context, prefs: Prefs) {
         // Follow the phone's text size setting, within what the layout can hold.
         textScale = font.k * ctx.resources.configuration.fontScale.coerceIn(.85f, 1.25f)
         val am = ctx.assets
-        regular = face(am, font.file, font.weight)
-        bold = if (font.boldFile != null) face(am, font.boldFile, null)
-        else if (font.boldWeight != null) face(am, font.file, font.boldWeight) else regular
-        digits = face(am, "dseg7.ttf", null)
-        lcdBold = face(am, "handjet.ttf", 600)
+        regular = face(am, font.file)
+        bold = if (font.boldFile != null) face(am, font.boldFile) else regular
+        digits = face(am, "dseg7.ttf")
+        lcdBold = face(am, LCD_BOLD)
     }
 
     /** Text size in screen pixels for a design size, including the font's own scale. */
@@ -215,12 +218,10 @@ class Ui(ctx: Context, prefs: Prefs) {
     companion object {
         private val cache = HashMap<String, Typeface>()
 
-        private fun face(am: AssetManager, file: String, weight: Int?): Typeface =
-            cache.getOrPut("$file/$weight") {
+        private fun face(am: AssetManager, file: String): Typeface =
+            cache.getOrPut(file) {
                 try {
-                    val b = Typeface.Builder(am, "fonts/$file")
-                    if (weight != null) b.setFontVariationSettings("'wght' $weight")
-                    b.build() ?: Typeface.MONOSPACE
+                    Typeface.Builder(am, "fonts/$file").build() ?: Typeface.MONOSPACE
                 } catch (e: RuntimeException) {
                     Typeface.MONOSPACE
                 }
