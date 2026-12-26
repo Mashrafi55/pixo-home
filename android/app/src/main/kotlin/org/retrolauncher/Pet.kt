@@ -111,7 +111,7 @@ class Pet(
         val now = Cat.shows(act.prefs.catShows, count, goal, walking, System.currentTimeMillis())
         if (now != does) {
             does = now
-            play(now, now == Cat.WALK)
+            play(now)
             view.contentDescription = act.getString(R.string.move_cat) + ", " + act.getString(catName(now))
         }
         if (!known) {
@@ -133,17 +133,18 @@ class Pet(
     /** Two small blocks trade places; the cat's own place stays the same. */
     fun swapped(a: String, b: String) = act.prefs.put(key, Logic.swapPlace(act.prefs.text(key), a, b))
 
-    private fun play(name: String, loop: Boolean) {
-        if (act.prefs.moves(Moves.CAT)) view.play(name, Moves.CAT.first, Moves.CAT.every, loop) else view.still(name)
+    private fun play(name: String) {
+        val loop = name == Cat.WALK || name == Cat.LOVE || name == Cat.STORY
+        if (act.prefs.moves(Moves.CAT)) view.play(name, Moves.CAT.first, Moves.CAT.every, loop, keep = name == Cat.STORY) else view.still(name)
     }
 
     private fun pat() {
         if (SystemClock.uptimeMillis() < happyUntil) return
         happyUntil = SystemClock.uptimeMillis() + HAPPY_MS
-        play(Cat.LOVE, true)
+        play(Cat.LOVE)
         view.postDelayed({
             happyUntil = 0
-            if (does.isNotEmpty()) play(does, does == Cat.WALK)
+            if (does.isNotEmpty()) play(does)
         }, HAPPY_MS)
     }
 

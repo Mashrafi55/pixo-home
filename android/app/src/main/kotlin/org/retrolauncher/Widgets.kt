@@ -125,6 +125,8 @@ class IconView(ctx: Context, private val ui: Ui, private var size: Float) : View
     private var falls = false
     /** Goes on without taking turns, like a walk. */
     private var loops = false
+    /** The story on home: it goes on where it stopped, see [Cat.storyAt]. */
+    private var keeps = false
     private var playing = false
     private var first = 0
     private var every = 22
@@ -154,6 +156,7 @@ class IconView(ctx: Context, private val ui: Ui, private var size: Float) : View
         }
         val was = reel[frame]
         frame = (frame + 1) % reel.size
+        if (keeps) Cat.storyAt = frame
         if (!reel[frame].contentEquals(was)) invalidate() // some pictures stay for more than one step
         if (frame == 0) playing = false
         return playing || falls || loops
@@ -173,13 +176,14 @@ class IconView(ctx: Context, private val ui: Ui, private var size: Float) : View
      * A tiny animation, like an old LCD game. It only redraws this one small
      * view, a few times a second at most, and stops whenever the view is not on screen, the phone is in battery saver, or animations are turned off.
      */
-    fun play(name: String, first: Int = 0, every: Int = 22, loop: Boolean = false) {
+    fun play(name: String, first: Int = 0, every: Int = 22, loop: Boolean = false, keep: Boolean = false) {
         this.first = first
         this.every = every
         val all = Icons.reel(name)
         draw(all.first(), "")
         reel = all
         loops = loop
+        keeps = keep
         falls = Sky.falls(name)
         restart()
     }
@@ -194,7 +198,9 @@ class IconView(ctx: Context, private val ui: Ui, private var size: Float) : View
     }
 
     private fun restart() {
-        frame = 0
+        // While nothing may move, the first picture is shown: any other could be half of a jump.
+        frame = if (keeps && Beat.allowed) Cat.storyAt % reel.size else 0
+        invalidate()
         playing = true // it moves as soon as it is seen, and takes turns after that
         if (visible && reel.size > 1) Beat.add(this) else Beat.remove(this)
     }

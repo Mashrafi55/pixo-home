@@ -44,7 +44,7 @@ Make it yours:
 
 - Big clock, animated pixel weather, pixel icons made from your own apps
 - Tap the weather for your phone's own weather app; hold it to change the place
-- A small pixel cat: it yawns, watches a butterfly, plays with yarn and hides in a box as your steps go up, and walks while you walk. Tap it to make it happy, hold and drag it anywhere on home, and pick one animation or all, or switch it off, in **Setup > Animations > Cat**. It stays without steps too
+- A small pixel cat: it yawns, watches a butterfly, plays with yarn and hides in a box as your steps go up, and walks while you walk. Tap it to make it happy, hold and drag it anywhere on home, and pick one animation, all, or a little story that joins them, or switch it off, in **Setup > Animations > Cat**. It stays without steps too
 - Steps from Android's Health Connect, which counts all day by itself (Android 14 and newer, if you allow it), or from the phone's step sensor
 - The distance you walked, small beside the steps: an estimate at 70 cm a step; switch it off in **Setup > Distance walked**
 - One wallpaper everywhere: while Pixo Home is your default launcher, the phone's own wallpaper looks like home. Choose another launcher and the factory wallpaper comes back within about 15 minutes, or your own photo if you picked it in **Setup > Wallpaper**. Android lets no app save the wallpaper you had, so keep a copy of it

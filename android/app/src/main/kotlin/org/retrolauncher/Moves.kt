@@ -119,6 +119,7 @@ fun catName(does: String): Int = when (does) {
     "catplay" -> R.string.cat_play
     "cathappy" -> R.string.cat_happy
     Cat.WALK -> R.string.cat_walk
+    Cat.STORY -> R.string.cat_story
     else -> R.string.cat_all
 }
 
@@ -152,10 +153,10 @@ class CatScreen(act: HomeActivity) : Screen(act) {
         line(null, act.getString(R.string.cat_moves), act.getString(R.string.cat_moves_what), switch, act.getString(if (on) R.string.on else R.string.off)) {
             act.prefs.movesOff = if (on) act.prefs.movesOff + Moves.CAT else act.prefs.movesOff - Moves.CAT
         }
-        for (choice in listOf(Cat.ALL) + Cat.CHOICES) {
+        for (choice in listOf(Cat.ALL, Cat.STORY) + Cat.CHOICES) {
             val picked = act.prefs.catShows == choice
             val mark = IconView(act, ui, 20f).apply { if (picked) set("check", "") else visibility = INVISIBLE }
-            line(if (choice == Cat.ALL) "catfly" else choice, act.getString(catName(choice)), if (choice == Cat.ALL) act.getString(R.string.cat_all_what) else null, mark, if (picked) act.getString(R.string.on) else "") {
+            line(if (choice == Cat.ALL) "catfly" else choice, act.getString(catName(choice)), when (choice) { Cat.ALL -> act.getString(R.string.cat_all_what); Cat.STORY -> act.getString(R.string.cat_story_what); else -> null }, mark, if (picked) act.getString(R.string.on) else "") {
                 act.prefs.catShows = choice
             }
         }

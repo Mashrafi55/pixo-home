@@ -1,6 +1,7 @@
 package org.retrolauncher
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -505,13 +506,19 @@ class LogicTest {
         val moods = listOf(0, 1999, 2000, 3999, 4000, 6000, 7999, 8000, 30000).map { Cat.mood(it, 8000) }
         assertEquals(listOf("catsleep", "catsleep", "catyawn", "catyawn", "catfly", "catplay", "catplay", "cathappy", "cathappy"), moods)
         assertEquals("catsleep", Cat.mood(-5, 8000))
-        for (name in Cat.CHOICES + Cat.LOVE) for (f in Icons.reel(name)) assertEquals(name, setOf(24), f.map { it.length }.toSet() + f.size)
+        for (name in Cat.CHOICES + Cat.LOVE + Cat.STORY) for (f in Icons.reel(name)) assertEquals(name, setOf(24), f.map { it.length }.toSet() + f.size)
     }
 
     @Test fun catDoesWhatWasChosen() {
         assertEquals("catplay", Cat.shows(Cat.ALL, 6500, 8000, false, 0))
         assertEquals(Cat.WALK, Cat.shows(Cat.ALL, 6500, 8000, true, 0))
         assertEquals(Cat.WALK, Cat.shows(Cat.ALL, null, 8000, true, 0))
+        val story = Cat.reel(Cat.STORY)!!
+        assertTrue(story.size * 220 in 50_000..70_000)
+        for (name in Cat.CHOICES) assertTrue(name, Cat.reel(name)!!.count { p -> story.any { it.contentEquals(p) } } >= Cat.reel(name)!!.size * 3 / 4)
+        assertTrue("ends asleep, as it begins", Cat.reel("catsleep")!!.any { it.contentEquals(story.last()) } && Cat.reel("catsleep")!!.any { it.contentEquals(story.first()) })
+        assertEquals(Cat.STORY, Cat.shows(Cat.STORY, 6500, 8000, true, 0))
+        assertFalse(Cat.STORY in Cat.NAMES || Cat.STORY in Cat.CHOICES)
         for (c in Cat.CHOICES) for (n in listOf(null, 0, 9000)) for (w in listOf(true, false)) assertEquals(c, Cat.shows(c, n, 8000, w, 0))
         // Without steps it does them all, ten minutes each.
         assertEquals(Cat.NAMES, (0L..4L).map { Cat.shows(Cat.ALL, null, 8000, false, it * 600_000 + 5) })
