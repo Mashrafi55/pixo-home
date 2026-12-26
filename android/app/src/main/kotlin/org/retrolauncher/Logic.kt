@@ -194,6 +194,17 @@ object Logic {
     /** The number on an icon: nothing for zero, "9+" past nine so it always fits. */
     fun badgeText(count: Int): String = if (count <= 0) "" else if (count > 9) "9+" else count.toString()
 
+    /**
+     * What to call a place: the neighbourhood [near] when the position is [exact], otherwise the first of [wider], from
+     * town to region. A neighbourhood that is only the number of a ward says nothing. The first name that is short
+     * enough to fit beside the temperature wins.
+     */
+    fun areaName(near: String?, wider: List<String?>, exact: Boolean): String? {
+        val area = near?.takeIf { !Regex("\\bward\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) }
+        val names = (if (exact) listOf(area) + wider else wider + area).mapNotNull { oneLine(it, 40) }
+        return names.firstOrNull { it.length <= 18 } ?: names.firstOrNull()
+    }
+
     /** A position rounded to about one kilometre: plenty for weather, and it never pins down a street. */
     fun roundCoord(v: Double): Double = Math.round(v * 100.0) / 100.0
 

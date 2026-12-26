@@ -579,7 +579,7 @@ class HomeActivity : Activity() {
     }
 
     /** Asks for one optional permission, after the person tapped the block that needs it. */
-    fun ask(permission: String) = requestPermissions(arrayOf(permission), 1)
+    fun ask(vararg permission: String) = requestPermissions(permission, 1)
 
     /** Asks to read the day's steps from Health Connect. After two refusals Android no longer shows the question. */
     fun askHealth() {

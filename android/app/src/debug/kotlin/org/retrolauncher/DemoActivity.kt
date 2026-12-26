@@ -32,6 +32,7 @@ class DemoActivity : Activity() {
             "steps" -> steps(intent.getIntExtra("count", 100).toLong())
             "sizes" -> SizeCheck(application, intent.getBooleanExtra("fonts", false)).start()
             "pages" -> PageCheck.home()?.let { h -> android.os.Handler(mainLooper).postDelayed({ PageCheck(h).start() }, 900) }
+            "names" -> names(intent.getStringExtra("at").orEmpty())
             "wall" -> wall(intent.getIntExtra("which", 1))
             "icons" -> Thread { icons() }.start()
             "day" -> day()
@@ -170,6 +171,14 @@ class DemoActivity : Activity() {
             .build()
         getSystemService(android.content.pm.ShortcutManager::class.java).requestPinShortcut(s, null)
     }
+
+    /** Writes what the phone's place lookup knows about a position ("--es at 23.79,90.41") to the log. */
+    private fun names(at: String) = Thread {
+        val (lat, lon) = at.split(",").map { it.toDouble() }
+        @Suppress("DEPRECATION")
+        for (a in android.location.Geocoder(applicationContext).getFromLocation(lat, lon, 8).orEmpty())
+            android.util.Log.i("Names", "$at sub=${a.subLocality} loc=${a.locality} subadmin=${a.subAdminArea} admin=${a.adminArea} feature=${a.featureName} street=${a.thoroughfare}")
+    }.start()
 
     /** Sets a red wallpaper like another app would: home (1), lock screen (2) or both as one (3). */
     private fun wall(which: Int) {

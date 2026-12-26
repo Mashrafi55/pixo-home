@@ -15,8 +15,9 @@
     <!-- The phone's wallpaper looks like home while this is the launcher; the lock screen's only when its button is tapped. -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- Optional home blocks. Each is asked for only when its block is tapped. -->
-    <!-- Optional: "use my location" for the weather. Approximate only; the launcher never asks for precise location. -->
+    <!-- Optional: "use my location" for the weather. The exact one is asked for only when the person taps Exact. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <!-- Today's steps from Health Connect, which counts all day by itself (Android 14 and newer). -->

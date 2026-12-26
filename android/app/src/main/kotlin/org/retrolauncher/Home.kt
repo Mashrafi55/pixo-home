@@ -837,7 +837,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         }
         val room = inside - ui.px(12f)
         shrink(skyText, skySize, .6f) { wide(skyText) + ui.px(10f) + wide(tomorrowLabel) <= room }
-        val fits = { wide(skySub) + ui.px(10f) + nextIcon.measuredWidth + ui.px(8f) + wide(nextText) <= room }
+        val fits = { wide(skySub) + ui.px(10f) + maxOf(nextIcon.measuredWidth, ui.px(24f)) + ui.px(8f) + wide(nextText) <= room }
         for (note in notes) {
             skySub.text = note
             if (shrink(nextText, nextSize, if (note == notes.last()) .75f else .82f, fits)) return

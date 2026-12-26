@@ -657,6 +657,18 @@ class LogicTest {
     }
 
     @Test
+    fun areaNameIsTheCityUnlessThePositionIsExact() {
+        val wider = listOf("Dhaka", "Dhaka District", "Dhaka Division")
+        assertEquals("Mirpur", Logic.areaName("Mirpur", wider, true))
+        assertEquals("Dhaka", Logic.areaName("Mirpur", wider, false))
+        assertEquals("Dhaka", Logic.areaName("Ward-49", wider, true))
+        assertEquals("Chattogram", Logic.areaName("10 No. North Kattali Ward", listOf("Chattogram", null, null), true))
+        assertEquals("Feni", Logic.areaName(null, listOf("Feni", "Feni District", null), true))
+        assertEquals("Mirpur", Logic.areaName("Mirpur", listOf(null, null, null), false))
+        assertEquals(null, Logic.areaName(null, listOf(null, null, null), true))
+    }
+
+    @Test
     fun lilyFillsItsRows() {
         val wide = IntArray(Lily.ROWS)
         Lily.read { x, y, n, shade ->

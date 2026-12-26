@@ -26,9 +26,11 @@ import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import android.os.OutcomeReceiver
@@ -117,15 +119,20 @@ object Weather {
         if (!force && now - prefs.number("whereTried") < FRESH_MS) return
         prefs.put("whereTried", now)
         val app = ctx.applicationContext
-        Where.find(app) { loc ->
+        val exact = Where.exact(app, prefs)
+        Where.find(app, exact, force) { loc ->
             if (loc == null) {
                 fail()
                 return@find
             }
             val lat = Logic.roundCoord(loc.latitude)
             val lon = Logic.roundCoord(loc.longitude)
-            if (!force && lat.toString() == prefs.text("placeLat") && lon.toString() == prefs.text("placeLon")) return@find
-            Where.name(app, lat, lon) { name ->
+            val same = !force && lat.toString() == prefs.text("placeLat") && lon.toString() == prefs.text("placeLon")
+            // The same place needs nothing, unless its name could not be found last time.
+            if (same && prefs.text("placeName") != app.getString(R.string.my_location)) return@find
+            // The weather gets the rounded place. For the name of an area that is too rough: it may be the one next door.
+            Where.name(app, if (exact) loc.latitude else lat, if (exact) loc.longitude else lon, exact) { name ->
+                if (same && name == null) return@name
                 setPlace(prefs, Place(name ?: app.getString(R.string.my_location), "", lat, lon))
                 done()
             }
@@ -867,23 +874,41 @@ object Where {
 
     fun allowed(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-    /** Calls [done] on the main thread with the position, or null if the phone cannot tell. */
+    fun exactAllowed(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    /** The person chose the exact place and Android allows it. Otherwise Android moves the place by a few kilometres. */
+    fun exact(ctx: Context, prefs: Prefs) = prefs.text("placeExact") == "1" && exactAllowed(ctx)
+
+    /**
+     * Calls [done] on the main thread with the position, or null if the phone cannot tell. With [exact] a rough answer
+     * is only used when there is no better one; with [now] the same goes for a position from a while ago.
+     */
     @SuppressLint("MissingPermission")
-    fun find(ctx: Context, done: (Location?) -> Unit) {
+    fun find(ctx: Context, exact: Boolean, now: Boolean, done: (Location?) -> Unit) {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
         if (lm == null || !allowed(ctx)) return done(null)
         try {
             val providers = lm.getProviders(true)
             // A position the phone already knows costs no battery at all, so use it if it is recent.
             val last = providers.mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }
-            if (last != null && System.currentTimeMillis() - last.time < 2 * 60 * 60 * 1000L) return done(last)
+            fun good(l: Location) = !exact || l.hasAccuracy() && l.accuracy <= 500f
+            val old = if (!now) 120 else if (exact) 2 else 30 // minutes
+            if (last != null && good(last) && System.currentTimeMillis() - last.time < old * 60_000L) return done(last)
             // Otherwise ask each source in turn until one answers: the phone's combined source first,
             // then mobile network and Wi-Fi, then satellites.
             val order = listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).filter { it in providers }
+            var best: Location? = null
             fun ask(n: Int) {
-                val provider = order.getOrNull(n) ?: return done(last)
+                val provider = order.getOrNull(n) ?: return done(best ?: last)
+                // Satellites use the most battery: not for a better answer that nobody is waiting for.
+                if (provider == LocationManager.GPS_PROVIDER && best != null && !now) return done(best)
                 try {
-                    one(ctx, lm, provider) { if (it != null) done(it) else ask(n + 1) }
+                    one(ctx, lm, provider, if (last == null) 20_000 else if (exact) 12_000 else 8_000, exact && now) {
+                        if (it != null && good(it)) done(it) else {
+                            if (it != null && it.accuracy < (best?.accuracy ?: Float.MAX_VALUE)) best = it
+                            ask(n + 1)
+                        }
+                    }
                 } catch (e: RuntimeException) {
                     ask(n + 1)
                 }
@@ -894,11 +919,27 @@ object Where {
         }
     }
 
-    /** One answer from one source, or null if it has none within its time limit. */
+    /** One answer from one source, or null if it has none within its time limit. [best] uses satellites as well: only while someone is waiting for it. */
     @SuppressLint("MissingPermission")
-    private fun one(ctx: Context, lm: LocationManager, provider: String, done: (Location?) -> Unit) {
+    private fun one(ctx: Context, lm: LocationManager, provider: String, wait: Long, best: Boolean, done: (Location?) -> Unit) {
         if (Build.VERSION.SDK_INT >= 30) {
-            lm.getCurrentLocation(provider, null, ctx.mainExecutor) { done(it) }
+            val stop = CancellationSignal()
+            var over = false
+            fun end(l: Location?) {
+                if (over) return
+                over = true
+                main.removeCallbacksAndMessages(stop)
+                done(l)
+            }
+            if (best && Build.VERSION.SDK_INT >= 31) {
+                val how = LocationRequest.Builder(0).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).setDurationMillis(wait).build()
+                lm.getCurrentLocation(provider, how, stop, ctx.mainExecutor) { end(it) }
+            } else lm.getCurrentLocation(provider, stop, ctx.mainExecutor) { end(it) }
+            // Android itself waits half a minute, for each source.
+            main.postAtTime({
+                stop.cancel()
+                end(null)
+            }, stop, SystemClock.uptimeMillis() + wait)
             return
         }
         var answered = false
@@ -922,21 +963,27 @@ object Where {
                 lm.removeUpdates(listener)
                 done(null)
             }
-        }, 20_000)
+        }, wait)
     }
 
-    /** The name of the area at a position (a neighbourhood or town), from the phone's own place lookup. Null if it has none. */
-    fun name(ctx: Context, lat: Double, lon: Double, done: (String?) -> Unit) {
+    /**
+     * The name of the place at a position, from the phone's own place lookup: the neighbourhood when the position is
+     * [exact], otherwise the town, because a neighbourhood would be a guess. Null if it has none.
+     */
+    fun name(ctx: Context, lat: Double, lon: Double, exact: Boolean, done: (String?) -> Unit) {
         Thread({
-            val name = try {
+            fun look(): String? = try {
                 @Suppress("DEPRECATION")
                 val a = if (Geocoder.isPresent()) Geocoder(ctx, Locale.getDefault()).getFromLocation(lat, lon, 1)?.firstOrNull() else null
-                // The most local name that is short enough to fit beside the temperature.
-                val names = listOfNotNull(a?.subLocality, a?.locality, a?.subAdminArea, a?.adminArea).mapNotNull { Logic.oneLine(it, 40) }
-                names.firstOrNull { it.length <= 18 } ?: names.firstOrNull()
+                Logic.areaName(a?.subLocality, listOf(a?.locality, a?.subAdminArea, a?.adminArea), exact)
             } catch (e: Exception) {
                 null
             }
+            // The lookup goes over the internet and sometimes fails once.
+            val name = look() ?: if (Geocoder.isPresent()) {
+                Thread.sleep(1500)
+                look()
+            } else null
             main.post { done(name) }
         }, "place-name").start()
     }

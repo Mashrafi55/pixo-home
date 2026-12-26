@@ -492,7 +492,8 @@ class SetupScreen(act: HomeActivity) : Screen(act) {
 class PlaceScreen(act: HomeActivity) : Screen(act) {
     private val results = LinearLayout(act).apply { orientation = VERTICAL }
     private var typed = ""
-    private var waiting = false
+    /** What to do once Android has asked: "" for nothing, else which location was tapped. */
+    private var waiting = ""
     val edit: EditText = input(act.getString(R.string.city_name)) { typed = it.trim() }
 
     init {
@@ -503,12 +504,12 @@ class PlaceScreen(act: HomeActivity) : Screen(act) {
         mine.addView(ui.label(act, 20f, act.getString(if (auto) R.string.on else R.string.off), ui.pal.mid))
         ui.pressable(mine)
         mine.setOnClickListener {
-            if (Where.allowed(act)) locate() else {
-                waiting = true
-                act.ask(Manifest.permission.ACCESS_COARSE_LOCATION)
-            }
+            use(if (Where.exact(act, act.prefs)) "exact" else "rough")
         }
         addView(mine, lp(MATCH, WRAP, top = 8f))
+        val kinds = listOf("rough" to act.getString(R.string.location_rough), "exact" to act.getString(R.string.location_exact))
+        addView(segmented(act, ui, kinds, if (!auto) "" else if (Where.exact(act, act.prefs)) "exact" else "rough") { use(it) }, lp(MATCH, WRAP, top = 2f))
+        addView(Space(act), LayoutParams(MATCH, ui.px(12f)))
         addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
         addView(field(edit), lp(MATCH, WRAP, top = 6f))
         addView(results, lp(MATCH, WRAP, top = 16f))
@@ -529,13 +530,29 @@ class PlaceScreen(act: HomeActivity) : Screen(act) {
     }
 
     override fun onPermission() {
-        if (!waiting) return
-        waiting = false
-        if (Where.allowed(act)) locate() else note(act.getString(R.string.location_denied))
+        val kind = waiting
+        waiting = ""
+        when {
+            kind.isEmpty() -> {}
+            !Where.allowed(act) -> note(act.getString(R.string.location_denied))
+            // Someone who has the approximate one on and says no to more keeps what they have.
+            kind == "exact" && !Where.exactAllowed(act) && act.prefs.text("placeAuto") == "1" -> note(act.getString(R.string.exact_denied))
+            else -> locate(kind == "exact" && Where.exactAllowed(act))
+        }
+    }
+
+    /** One of the two kinds was tapped. Android asks first when it has not allowed that kind yet. */
+    private fun use(kind: String) {
+        if (if (kind == "exact") Where.exactAllowed(act) else Where.allowed(act)) return locate(kind == "exact")
+        waiting = kind
+        // The exact one can only be asked for together with the approximate one.
+        if (kind == "exact") act.ask(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        else act.ask(Manifest.permission.ACCESS_COARSE_LOCATION)
     }
 
     /** Switches on "use my location" and looks the place up now. */
-    private fun locate() {
+    private fun locate(exact: Boolean) {
+        act.prefs.put("placeExact", if (exact) "1" else null)
         note(act.getString(R.string.finding_you))
         act.prefs.put("placeAuto", "1")
         Weather.follow(act, act.prefs, true, fail = {
