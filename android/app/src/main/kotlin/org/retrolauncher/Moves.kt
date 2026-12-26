@@ -64,7 +64,7 @@ class MovesScreen(act: HomeActivity) : Screen(act) {
         r.addView(picture)
         val words = LinearLayout(act).apply { orientation = VERTICAL }
         words.addView(ui.label(act, 28f, act.getString(R.string.move_cat)), LayoutParams(MATCH, WRAP))
-        words.addView(ui.label(act, 19f, act.getString(R.string.move_cat_what), ui.pal.mid), LayoutParams(MATCH, WRAP))
+        words.addView(ui.label(act, 19f, act.getString(R.string.move_cat_what), ui.pal.mid).apply { maxLines = 2 }, LayoutParams(MATCH, WRAP))
         r.addView(words, lp(0, WRAP, 1f, left = 14f))
         val state = ui.label(act, 20f, "", ui.pal.mid)
         r.addView(state)
@@ -88,7 +88,7 @@ class MovesScreen(act: HomeActivity) : Screen(act) {
         if (picture != null) r.addView(picture)
         val words = LinearLayout(act).apply { orientation = VERTICAL }
         words.addView(ui.label(act, 28f, title, bold = sample == null), LayoutParams(MATCH, WRAP))
-        if (about != null) words.addView(ui.label(act, 19f, about, ui.pal.mid), LayoutParams(MATCH, WRAP))
+        if (about != null) words.addView(ui.label(act, 19f, about, ui.pal.mid).apply { maxLines = 2 }, LayoutParams(MATCH, WRAP))
         r.gravity = Gravity.CENTER_VERTICAL
         r.addView(words, lp(0, WRAP, 1f, left = if (picture == null) 0f else 14f))
         val switch = plainSwitch()
@@ -171,7 +171,7 @@ class CatScreen(act: HomeActivity) : Screen(act) {
         })
         val words = LinearLayout(act).apply { orientation = VERTICAL }
         words.addView(ui.label(act, 28f, title, bold = sample == null), LayoutParams(MATCH, WRAP))
-        if (about != null) words.addView(ui.label(act, 19f, about, ui.pal.mid), LayoutParams(MATCH, WRAP))
+        if (about != null) words.addView(ui.label(act, 19f, about, ui.pal.mid).apply { maxLines = 2 }, LayoutParams(MATCH, WRAP))
         r.addView(words, lp(0, WRAP, 1f, left = if (sample == null) 0f else 14f))
         r.addView(end)
         r.contentDescription = if (says.isEmpty()) title else "$title, $says"

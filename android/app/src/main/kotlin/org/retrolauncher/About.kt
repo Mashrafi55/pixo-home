@@ -3,8 +3,6 @@ package org.retrolauncher
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.ScrollView
 
 private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -14,19 +12,8 @@ private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 class AboutScreen(act: HomeActivity) : Screen(act) {
     init {
         addView(header(act, ui, R.string.about), LayoutParams(MATCH, WRAP))
-        addView(ui.label(act, 22f, act.getString(R.string.about_version, version(act)), ui.pal.mid), lp(MATCH, WRAP, top = 8f))
-        val col = LinearLayout(act).apply { orientation = VERTICAL }
-        for ((title, text) in PARTS) {
-            col.addView(rule(act, ui.pal.line), lp(MATCH, ui.px(1f), top = 14f))
-            col.addView(ui.label(act, 26f, act.getString(title), bold = true), lp(MATCH, WRAP, top = 12f))
-            col.addView(para(ui.label(act, 21f, act.getString(text))).apply { maxLines = 30 }, lp(MATCH, WRAP, top = 6f))
-        }
-        val scroll = ScrollView(act).apply {
-            isVerticalScrollBarEnabled = false
-            overScrollMode = OVER_SCROLL_NEVER
-        }
-        scroll.addView(col, LayoutParams(MATCH, WRAP))
-        addView(scroll, LayoutParams(MATCH, 0, 1f))
+        addView(ui.label(act, 22f, act.getString(R.string.about_version, version(act)), ui.pal.mid).apply { maxLines = 2 }, lp(MATCH, WRAP, top = 8f))
+        parts(PARTS)
     }
 
     companion object {
@@ -38,5 +25,26 @@ class AboutScreen(act: HomeActivity) : Screen(act) {
         )
 
         fun version(ctx: Context): String = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty()
+    }
+}
+
+/** What can be tapped, held and dragged, in a few short lines each. Everything that no other page explains is here. */
+@SuppressLint("ViewConstructor")
+class HelpScreen(act: HomeActivity) : Screen(act) {
+    init {
+        addView(header(act, ui, R.string.help), LayoutParams(MATCH, WRAP))
+        parts(
+            listOfNotNull(
+                R.string.help_find to R.string.help_find_text,
+                R.string.help_apps to R.string.help_apps_text,
+                R.string.help_home to R.string.help_home_text,
+                R.string.move_cat to R.string.help_cat_text,
+                if (Edition.FULL) R.string.notifications to R.string.help_notes_text else null,
+                if (Edition.FULL && LockService.possible) R.string.lock_tap to R.string.help_lock_text else null,
+                R.string.distance to R.string.help_distance_text,
+                R.string.top_bar to R.string.help_bar_text,
+                R.string.help_web to R.string.help_web_text,
+            ),
+        )
     }
 }

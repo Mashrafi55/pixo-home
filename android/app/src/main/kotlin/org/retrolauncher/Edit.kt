@@ -37,7 +37,7 @@ private class DragArea(act: HomeActivity, private val grab: (x: Float, y: Float)
 
 internal fun header(act: HomeActivity, ui: Ui, title: Int): LinearLayout {
     val head = LinearLayout(act).apply { gravity = Gravity.CENTER_VERTICAL }
-    head.addView(ui.label(act, 44f, act.getString(title), bold = true), LinearLayout.LayoutParams(0, WRAP, 1f))
+    head.addView(ui.label(act, 44f, act.getString(title), bold = true).also { fitTogether(it) }, LinearLayout.LayoutParams(0, WRAP, 1f))
     val done: TextView = ui.label(act, 24f, act.getString(R.string.done), ui.pal.ground, bold = true)
     done.gravity = Gravity.CENTER
     done.setBackgroundColor(ui.pal.ink)
@@ -50,7 +50,7 @@ internal fun header(act: HomeActivity, ui: Ui, title: Int): LinearLayout {
 }
 
 internal fun note(act: HomeActivity, ui: Ui, text: Int): TextView = ui.label(act, 20f, act.getString(text), ui.pal.mid).apply {
-    maxLines = 3
+    maxLines = 8
     setLineSpacing(0f, 1.2f)
 }
 
@@ -104,7 +104,7 @@ class EditHomeScreen(act: HomeActivity) : Screen(act) {
             val r = row(0f)
             val grip = IconView(act, ui, 24f).apply { set("grip", "") }
             r.addView(grip)
-            r.addView(ui.label(act, 26f, name(key)), lp(0, WRAP, 1f, left = 12f))
+            r.addView(ui.label(act, 26f, name(key)).also { fitTogether(it) }, lp(0, WRAP, 1f, left = 12f))
             val sw = SwitchView(act, ui)
             sw.on = on
             sw.contentDescription = name(key)
@@ -131,7 +131,7 @@ class EditAppsScreen(act: HomeActivity) : Screen(act) {
     private var selected = -1
     private var downAt = -1
     private var moved = false
-    private val status = ui.label(act, 20f)
+    private val status = ui.label(act, 20f).apply { maxLines = 2 }
     private val used = ui.label(act, 20f, color = ui.pal.mid)
     private val remove: TextView = ui.label(act, 24f, act.getString(R.string.remove_selected))
 

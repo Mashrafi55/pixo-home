@@ -682,7 +682,7 @@ class WallScreen(act: HomeActivity, private var forLock: Boolean = false) : Scre
                     addView(dot, LayoutParams(ui.px(10f), ui.px(10f)))
                 }, LayoutParams(MATCH, MATCH))
             }
-            r.addView(frame, lp(0, ui.px(36f), if (key == null) 1.7f else 1f, left = if (key == null) 0f else 6f))
+            r.addView(frame, lp(0, ui.px(42f), if (key == null) 1.7f else 1f, left = if (key == null) 0f else 6f))
         }
         tabs.addView(r, lp(MATCH, WRAP, top = 6f))
     }
@@ -723,7 +723,7 @@ class WallScreen(act: HomeActivity, private var forLock: Boolean = false) : Scre
             fun line(name: Int, value: Int, tap: () -> Unit) {
                 foot.addView(rule(act, ui.pal.line), lp(MATCH, ui.px(1f), top = if (foot.childCount == 1) 10f else 0f))
                 val r = row(48f)
-                r.addView(ui.label(act, 26f, act.getString(name), bold = true), lp(0, WRAP, 1f))
+                r.addView(ui.label(act, 26f, act.getString(name), bold = true).also { fitTogether(it) }, lp(0, WRAP, 1f))
                 r.addView(ui.label(act, 20f, act.getString(value), ui.pal.mid))
                 ui.pressable(r)
                 r.setOnClickListener { tap() }

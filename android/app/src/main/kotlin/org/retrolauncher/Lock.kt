@@ -117,19 +117,20 @@ abstract class AccessScreen(act: HomeActivity, title: Int, note: Int, private va
     private val blocked = LinearLayout(act).apply { orientation = VERTICAL }
 
     init {
+        val col = LinearLayout(act).apply { orientation = VERTICAL }
         val head = row(52f)
-        head.addView(ui.label(act, 40f, act.getString(title), bold = true), lp(0, WRAP, 1f))
+        head.addView(ui.label(act, 40f, act.getString(title), bold = true).also { fitTogether(it) }, lp(0, WRAP, 1f))
         head.addView(state)
-        addView(head, LayoutParams(MATCH, WRAP))
-        addView(para(ui.label(act, 22f, act.getString(note))), lp(MATCH, WRAP, top = 10f))
-        addView(rule(act, ui.pal.line), lp(MATCH, ui.px(1f), top = 18f))
+        col.addView(head, LayoutParams(MATCH, WRAP))
+        col.addView(para(ui.label(act, 22f, act.getString(note))), lp(MATCH, WRAP, top = 10f))
+        col.addView(rule(act, ui.pal.line), lp(MATCH, ui.px(1f), top = 18f))
         val r = row(56f)
         r.addView(button)
         ui.pressable(r)
         r.setOnClickListener { tapped() }
-        addView(r, LayoutParams(MATCH, WRAP))
-        addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
-        addView(para(find), lp(MATCH, WRAP, top = 14f))
+        col.addView(r, LayoutParams(MATCH, WRAP))
+        col.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
+        col.addView(para(find), lp(MATCH, WRAP, top = 14f))
         if (Build.VERSION.SDK_INT >= 33) {
             val info = row(56f)
             info.addView(ui.label(act, 28f, act.getString(R.string.open_app_info), bold = true))
@@ -140,7 +141,8 @@ abstract class AccessScreen(act: HomeActivity, title: Int, note: Int, private va
             blocked.addView(info, LayoutParams(MATCH, WRAP))
             blocked.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
         }
-        addView(blocked, LayoutParams(MATCH, WRAP))
+        col.addView(blocked, LayoutParams(MATCH, WRAP))
+        addView(scrolling(col), LayoutParams(MATCH, 0, 1f)) // with a large text size it is longer than the screen
     }
 
     protected abstract fun isOn(): Boolean
@@ -188,6 +190,6 @@ class NotifyAccessScreen(act: HomeActivity) : AccessScreen(act, R.string.notific
 }
 
 fun para(t: TextView) = t.apply {
-    maxLines = 9
+    maxLines = 30
     setLineSpacing(0f, 1.15f)
 }

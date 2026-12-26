@@ -31,6 +31,7 @@ class DemoActivity : Activity() {
             "allow" -> requestPermissions(arrayOf("android.permission.health.WRITE_STEPS"), 1)
             "steps" -> steps(intent.getIntExtra("count", 100).toLong())
             "sizes" -> SizeCheck(application, intent.getBooleanExtra("fonts", false)).start()
+            "pages" -> PageCheck.home()?.let { h -> android.os.Handler(mainLooper).postDelayed({ PageCheck(h).start() }, 900) }
             "wall" -> wall(intent.getIntExtra("which", 1))
             "icons" -> Thread { icons() }.start()
             "day" -> day()

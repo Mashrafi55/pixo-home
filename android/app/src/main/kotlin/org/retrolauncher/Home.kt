@@ -435,8 +435,9 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         var over = ends[i] - room
         if (over <= 0) return false
         val later = if (blocks.indexOf("upcoming") < blocks.indexOf("apps")) laterRow else emptyList()
-        val can = if (alertRows.size == 1) listOfNotNull(alertHead) + later else alertRows.drop(1).reversed() + later + alertRows[0]
         fun tall(v: View) = v.measuredHeight + (v.layoutParams as LayoutParams).topMargin
+        val single = listOfNotNull(alertHead) + later
+        val can = if (alertRows.size == 1 && single.sumOf { tall(it) } >= over) single else alertRows.drop(1).reversed() + later + alertRows[0]
         if (can.sumOf { tall(it) } < over) return false
         for (v in can) {
             over -= tall(v)

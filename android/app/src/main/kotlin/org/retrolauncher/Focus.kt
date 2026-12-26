@@ -101,6 +101,7 @@ class PausedScreen(act: HomeActivity, private val e: AppEntry) : Screen(act) {
     val edit: EditText? = if (act.prefs.focusCode) input(act.getString(R.string.paused_hint)) { typed(it) } else null
 
     init {
+        val col = LinearLayout(act).apply { orientation = VERTICAL }
         val head = row(56f)
         act.repo.prepare(listOf(e)) // it may never have been drawn yet
         icon.show(act.repo, e)
@@ -109,28 +110,30 @@ class PausedScreen(act: HomeActivity, private val e: AppEntry) : Screen(act) {
         names.addView(ui.label(act, 32f, e.label, bold = true), LayoutParams(MATCH, WRAP))
         names.addView(ui.label(act, 20f, act.getString(R.string.paused_by_focus), ui.pal.mid), lp(MATCH, WRAP, top = 4f))
         head.addView(names, lp(0, WRAP, 1f, left = 16f))
-        addView(head, lp(MATCH, WRAP, top = 8f))
+        col.addView(head, lp(MATCH, WRAP, top = 8f))
 
         if (edit != null) {
-            hint.maxLines = 2
-            addView(hint, lp(MATCH, WRAP, top = 24f))
+            hint.maxLines = 3
+            col.addView(hint, lp(MATCH, WRAP, top = 24f))
             shown.gravity = Gravity.CENTER
             shown.background = GradientDrawable().apply {
                 setColor(0)
                 setStroke(ui.px(2f), ui.pal.ink)
             }
             shown.setPadding(0, ui.px(12f), 0, ui.px(12f))
-            addView(shown, lp(MATCH, WRAP, top = 10f))
+            col.addView(shown, lp(MATCH, WRAP, top = 10f))
             edit.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
             edit.typeface = ui.regular // changing the input type resets it
             edit.setOnEditorActionListener { _, _, _ -> true } // checked by itself once complete
-            addView(edit, lp(MATCH, ui.px(52f), top = 14f))
-            addView(rule(act, ui.pal.ink), LayoutParams(MATCH, ui.px(2f)))
+            col.addView(edit, lp(MATCH, ui.px(52f), top = 14f))
+            col.addView(rule(act, ui.pal.ink), LayoutParams(MATCH, ui.px(2f)))
             showCode()
         } else {
-            addView(button(R.string.paused_open, false) { act.openAnyway(e) }, lp(MATCH, ui.px(52f), top = 28f))
+            col.addView(button(R.string.paused_open, false) { act.openAnyway(e) }, lp(MATCH, ui.px(52f), top = 28f))
         }
-        addView(button(R.string.not_now, true) { act.closeScreen() }, lp(MATCH, ui.px(52f), top = 14f))
+        col.addView(button(R.string.not_now, true) { act.closeScreen() }, lp(MATCH, ui.px(52f), top = 14f))
+        // On a small screen the keyboard may leave too little room for all of it.
+        addView(scrolling(col), LayoutParams(MATCH, 0, 1f))
     }
 
     override fun onIcons() = icon.show(act.repo, e)

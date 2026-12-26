@@ -81,6 +81,23 @@ abstract class Screen(protected val act: HomeActivity) : LinearLayout(act) {
         return box
     }
 
+    /** Titles with a text under each, in one list that scrolls. */
+    protected fun parts(list: List<Pair<Int, Int>>) {
+        val col = LinearLayout(act).apply { orientation = VERTICAL }
+        for ((title, text) in list) {
+            col.addView(rule(act, ui.pal.line), lp(MATCH, ui.px(1f), top = 14f))
+            col.addView(ui.label(act, 26f, act.getString(title), bold = true), lp(MATCH, WRAP, top = 12f))
+            col.addView(para(ui.label(act, 21f, act.getString(text))), lp(MATCH, WRAP, top = 6f))
+        }
+        addView(scrolling(col), LayoutParams(MATCH, 0, 1f))
+    }
+
+    protected fun scrolling(content: View) = ScrollView(act).apply {
+        isVerticalScrollBarEnabled = false
+        overScrollMode = OVER_SCROLL_NEVER
+        addView(content, LayoutParams(MATCH, WRAP))
+    }
+
     protected fun input(hint: String, onChange: (String) -> Unit): EditText = EditText(act).apply {
         background = null
         setPadding(0, 0, 0, 0)
@@ -92,6 +109,8 @@ abstract class Screen(protected val act: HomeActivity) : LinearLayout(act) {
         includeFontPadding = false
         maxLines = 1
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        minHeight = ui.px(46f) // the whole line can be tapped, not only the letters; after the input type, which resets it
+        gravity = Gravity.CENTER_VERTICAL
         imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
         addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -331,7 +350,7 @@ class SearchScreen(act: HomeActivity) : Screen(act) {
     }
 
     private fun note(text: String): TextView = ui.label(act, 20f, text, ui.pal.mid).apply {
-        maxLines = 3
+        maxLines = 8
         setLineSpacing(0f, 1.2f)
     }
 }
@@ -397,6 +416,7 @@ class SetupScreen(act: HomeActivity) : Screen(act) {
         }
         col.addView(Space(act), LayoutParams(MATCH, ui.px(14f), 1f))
         col.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
+        setting(s(R.string.help), s(R.string.help_what)) { act.open(HelpScreen(act)) { SetupScreen(act) } }
         setting(s(R.string.focus), s(if (act.prefs.focusOn) R.string.on else R.string.off)) { act.open(FocusScreen(act)) { SetupScreen(act) } }
         setting(s(R.string.clock_design), s(ClockView.nameOf(act.prefs.clockDesign))) { act.open(ClockScreen(act)) { SetupScreen(act) } }
         val off = act.prefs.movesOff.size
@@ -503,7 +523,7 @@ class PlaceScreen(act: HomeActivity) : Screen(act) {
     private fun note(text: String) {
         results.removeAllViews()
         results.addView(ui.label(act, 20f, text, ui.pal.mid).apply {
-            maxLines = 4
+            maxLines = 8
             setLineSpacing(0f, 1.2f)
         })
     }

@@ -10,6 +10,8 @@ import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
+import android.text.TextPaint
+import android.util.TypedValue
 import android.os.Looper
 import android.os.SystemClock
 import android.os.Build
@@ -656,11 +658,11 @@ class SwitchView(ctx: Context, private val ui: Ui) : View(ctx) {
         isFocusable = true
     }
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(50 * u, 26 * u)
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(50 * u, 44 * u) // taller than the picture, so it is easy to tap
 
     override fun onDraw(canvas: Canvas) {
         fun rect(x: Int, y: Int, w: Int, h: Int, p: Paint) =
-            canvas.drawRect((x * u).toFloat(), (y * u).toFloat(), ((x + w) * u).toFloat(), ((y + h) * u).toFloat(), p)
+            canvas.drawRect((x * u).toFloat(), ((y + 9) * u).toFloat(), ((x + w) * u).toFloat(), ((y + 9 + h) * u).toFloat(), p)
         rect(0, 0, 50, 26, ink)
         if (on) rect(28, 4, 18, 18, ground) else {
             rect(2, 2, 46, 22, ground)
@@ -1178,6 +1180,23 @@ class LetterStrip(ctx: Context, private val ui: Ui) : View(ctx) {
 fun rule(ctx: Context, color: Int): View = View(ctx).apply { setBackgroundColor(color) }
 
 /** A row of joined buttons where one is chosen, like the mode switch on an old device. */
+/** Makes the letters of [texts] smaller, all of them by the same amount, when one does not fit: the phone's text size can be large. */
+fun fitTogether(vararg texts: TextView) {
+    val full = texts[0].textSize
+    fun fit() {
+        val paint = TextPaint(texts[0].paint)
+        // Letters snap to whole pixels and do not shrink evenly, so every size is measured.
+        var k = 1f
+        while (k > .55f) {
+            paint.textSize = full * k
+            if (texts.all { it.width == 0 || paint.measureText(it.text.toString()) + 1 <= it.width - it.paddingLeft - it.paddingRight }) break
+            k -= .03f
+        }
+        for (t in texts) if (t.textSize != full * k) t.setTextSize(TypedValue.COMPLEX_UNIT_PX, full * k)
+    }
+    texts.last().addOnLayoutChangeListener { v, l, _, r, _, wasL, _, wasR, _ -> if (r - l != wasR - wasL) v.post { fit() } }
+}
+
 fun segmented(ctx: Context, ui: Ui, options: List<Pair<String, String>>, current: String, pick: (String) -> Unit): LinearLayout {
     val b = ui.px(2f)
     val box = LinearLayout(ctx)
@@ -1186,6 +1205,7 @@ fun segmented(ctx: Context, ui: Ui, options: List<Pair<String, String>>, current
         setStroke(b, ui.pal.ink)
     }
     box.setPadding(b, b, b, b)
+    val texts = ArrayList<TextView>()
     options.forEachIndexed { i, (key, text) ->
         if (i > 0) box.addView(rule(ctx, ui.pal.ink), LinearLayout.LayoutParams(b, LinearLayout.LayoutParams.MATCH_PARENT))
         val on = key == current
@@ -1196,7 +1216,9 @@ fun segmented(ctx: Context, ui: Ui, options: List<Pair<String, String>>, current
         t.isFocusable = true
         t.setOnClickListener { if (!on) pick(key) }
         box.addView(t, LinearLayout.LayoutParams(0, ui.px(44f), 1f))
+        texts += t
     }
+    fitTogether(*texts.toTypedArray())
     return box
 }
 
