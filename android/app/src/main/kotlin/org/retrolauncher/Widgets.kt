@@ -122,6 +122,8 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
     private var reel: List<Array<String>> = emptyList()
     private var frame = 0
     private var falls = false
+    /** Goes on without taking turns, like a walk. */
+    private var loops = false
     private var playing = false
     private var first = 0
     private var every = 22
@@ -140,7 +142,9 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
      */
     fun step(n: Int): Boolean {
         if (reel.size < 2) return false
-        if (falls) {
+        if (loops) {
+            // no turns
+        } else if (falls) {
             if (n % 48 >= 24 && n % 2 != 0) return true
         } else {
             if (!playing && n % every != first) return false
@@ -151,7 +155,7 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
         frame = (frame + 1) % reel.size
         if (!reel[frame].contentEquals(was)) invalidate() // some pictures stay for more than one step
         if (frame == 0) playing = false
-        return playing || falls
+        return playing || falls || loops
     }
 
     /** How many steps after [n] its next turn is. */
@@ -168,12 +172,13 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
      * A tiny animation, like an old LCD game. It only redraws this one small
      * view, a few times a second at most, and stops whenever the view is not on screen, the phone is in battery saver, or animations are turned off.
      */
-    fun play(name: String, first: Int = 0, every: Int = 22) {
+    fun play(name: String, first: Int = 0, every: Int = 22, loop: Boolean = false) {
         this.first = first
         this.every = every
         val all = Icons.reel(name)
-        setRows(all.first(), "")
+        draw(all.first(), "")
         reel = all
+        loops = loop
         falls = Sky.falls(name)
         restart()
     }
@@ -198,8 +203,12 @@ class IconView(ctx: Context, private val ui: Ui, private val size: Float) : View
     /** Shows a ready-made pixel drawing, or the letter tile for [label] when [drawing] is null. */
     fun setRows(drawing: Array<String>?, label: String) {
         reel = emptyList()
-        pictures.clear()
         Beat.remove(this)
+        draw(drawing, label)
+    }
+
+    private fun draw(drawing: Array<String>?, label: String) {
+        pictures.clear()
         frame = 0
         rows = drawing
         letter = label.trim().take(1).uppercase()
@@ -276,18 +285,33 @@ object Beat {
             // Nothing moves: no timer either, until the next turn.
             val wait = if (busy) 1 else views.minOfOrNull { it.untilTurn(n) } ?: 1
             n += wait - 1
+            due = SystemClock.uptimeMillis() + wait * STEP_MS
             handler.postDelayed(this, wait * STEP_MS)
         }
     }
 
     fun add(v: IconView) {
-        views.add(v)
+        if (!views.add(v)) return wake() // a new picture in the same place: the others keep their turns
         n = 0 // something new came on screen: move now, not after the rest
         if (running) {
             handler.removeCallbacks(tick)
             handler.postDelayed(tick, STEP_MS)
+            due = SystemClock.uptimeMillis() + STEP_MS
         }
         update()
+    }
+
+    private var due = 0L
+
+    /** Ends a pause between two turns early, without losing count. */
+    private fun wake() {
+        if (!running) return
+        val left = ((due - SystemClock.uptimeMillis()) / STEP_MS).toInt()
+        if (left < 1) return
+        n -= left
+        due -= left * STEP_MS
+        handler.removeCallbacks(tick)
+        handler.postAtTime(tick, due)
     }
 
     fun remove(v: IconView) {

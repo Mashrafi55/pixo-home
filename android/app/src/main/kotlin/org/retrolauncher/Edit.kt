@@ -592,6 +592,7 @@ fun blockName(block: String): Int = when (block) {
     "holiday" -> R.string.block_holiday
     "screen" -> R.string.block_screen
     "steps" -> R.string.block_steps
+    "cat" -> R.string.move_cat
     "focus" -> R.string.focus
     else -> R.string.block_apps
 }

@@ -44,7 +44,8 @@ Make it yours:
 
 - Big clock, animated pixel weather, pixel icons made from your own apps
 - Tap the weather for your phone's own weather app; hold it to change the place
-- A small cat beside your steps that wakes up as you walk
+- A small pixel cat: it yawns, watches a butterfly, plays with yarn and hides in a box as your steps go up, and walks while you walk. Pick one animation or all in **Setup > Animations > Cat**, or have it without steps
+- Steps from Android's Health Connect, which counts all day by itself (Android 14 and newer, if you allow it), or from the phone's step sensor
 - Every small animation has its own switch in **Setup > Animations**
 - Hold the clock to open **Setup** (it is also in All apps)
 - Hold an app on home and drag it to move it; blocks move the same way in **Setup > Edit home**

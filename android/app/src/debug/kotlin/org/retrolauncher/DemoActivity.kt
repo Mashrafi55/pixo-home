@@ -28,6 +28,8 @@ class DemoActivity : Activity() {
             }
             "pin" -> pin()
             "download" -> download(intent.getIntExtra("percent", 40))
+            "allow" -> requestPermissions(arrayOf("android.permission.health.WRITE_STEPS"), 1)
+            "steps" -> steps(intent.getIntExtra("count", 100).toLong())
             "icons" -> Thread { icons() }.start()
         }
         finish()
@@ -124,6 +126,17 @@ class DemoActivity : Activity() {
             .setIntent(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com")))
             .build()
         getSystemService(android.content.pm.ShortcutManager::class.java).requestPinShortcut(s, null)
+    }
+
+    /** Writes steps for the last minutes into Health Connect ("--es what steps --ei count 2000"). */
+    @android.annotation.TargetApi(34)
+    private fun steps(count: Long) {
+        val now = java.time.Instant.now()
+        val record = android.health.connect.datatypes.StepsRecord.Builder(android.health.connect.datatypes.Metadata.Builder().build(), now.minusSeconds(5), now, count).build()
+        getSystemService(android.health.connect.HealthConnectManager::class.java).insertRecords(listOf(record), mainExecutor, object : android.os.OutcomeReceiver<android.health.connect.InsertRecordsResponse, android.health.connect.HealthConnectException> {
+            override fun onResult(result: android.health.connect.InsertRecordsResponse) = Unit.also { android.util.Log.i("Demo", "steps written: $count") }
+            override fun onError(error: android.health.connect.HealthConnectException) = Unit.also { android.util.Log.e("Demo", "steps not written", error) }
+        })
     }
 
     private fun download(percent: Int) {

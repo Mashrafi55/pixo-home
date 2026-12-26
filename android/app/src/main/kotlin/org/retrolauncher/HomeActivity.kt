@@ -557,6 +557,12 @@ class HomeActivity : Activity() {
     /** Asks for one optional permission, after the person tapped the block that needs it. */
     fun ask(permission: String) = requestPermissions(arrayOf(permission), 1)
 
+    /** Asks to read the day's steps from Health Connect. After two refusals Android no longer shows the question. */
+    fun askHealth() {
+        prefs.put("healthAsked", prefs.number("healthAsked") + 1)
+        ask(Health.PERMISSION)
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         home.refresh(true)

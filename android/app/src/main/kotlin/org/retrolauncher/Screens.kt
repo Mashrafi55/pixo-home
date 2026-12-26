@@ -339,6 +339,7 @@ class SearchScreen(act: HomeActivity) : Screen(act) {
 @SuppressLint("ViewConstructor")
 class SetupScreen(act: HomeActivity) : Screen(act) {
     private val col = LinearLayout(act).apply { orientation = VERTICAL }
+    private var allDay: TextView? = null
 
     init {
         // Scrolls only when the choices do not fit, for example with a large text size.
@@ -405,6 +406,16 @@ class SetupScreen(act: HomeActivity) : Screen(act) {
             act.prefs.suggest = !act.prefs.suggest
             suggest.text = s(if (act.prefs.suggest) R.string.on else R.string.off)
         }
+        if (Health.possible && Steps.available(act)) {
+            allDay = setting(s(R.string.steps_all_day), s(if (Health.allowed(act)) R.string.on else R.string.off)) {
+                when {
+                    !Blocks.stepsAllowed(act) -> act.ask(Manifest.permission.ACTIVITY_RECOGNITION)
+                    !Health.allowed(act) && act.prefs.number("healthAsked") < 2 -> act.askHealth()
+                    // To switch it off, or on again after saying no twice: only Health Connect itself can do that.
+                    else -> act.start(Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"))
+                }
+            }
+        }
         setting(s(R.string.edit_home), s(R.string.edit_home_what)) { act.open(EditHomeScreen(act)) { SetupScreen(act) } }
         val open = Logic.parseTasks(act.prefs.text("tasks")).count { !it.done }
         setting(s(R.string.tasks), if (open == 0) "" else s(R.string.tasks_left).format(open)) { act.open(TasksScreen(act)) { SetupScreen(act) } }
@@ -414,6 +425,12 @@ class SetupScreen(act: HomeActivity) : Screen(act) {
         if (Edition.FULL && LockService.possible) setting(s(R.string.lock_tap), s(if (LockService.active) R.string.on else R.string.off)) { act.open(LockTapScreen(act)) { SetupScreen(act) } }
         setting(s(R.string.default_launcher), s(if (act.isDefaultLauncher()) R.string.yes else R.string.no)) { act.start(Intent(Settings.ACTION_HOME_SETTINGS)) }
         setting(s(R.string.about), AboutScreen.version(act)) { act.open(AboutScreen(act)) { SetupScreen(act) } }
+    }
+
+    override fun onPermission() = onShown()
+
+    override fun onShown() {
+        allDay?.text = act.getString(if (Health.allowed(act)) R.string.on else R.string.off)
     }
 
     private fun setting(name: String, value: String, onTap: () -> Unit): TextView {

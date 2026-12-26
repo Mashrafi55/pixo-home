@@ -2,6 +2,7 @@
 <!-- Test builds only: a pretend music player and a pretend download, for checking the home blocks. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.health.WRITE_STEPS" />
     <application>
         <activity
             android:name=".DemoActivity"

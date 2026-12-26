@@ -17,7 +17,7 @@ import android.widget.ScrollView
 enum class Moves(val key: String, val title: Int, val about: Int, val sample: String, val first: Int = 0, val every: Int = 22) {
     WEATHER("weather", R.string.move_weather, R.string.move_weather_what, "showers", 0, 11),
     CUP("cup", R.string.move_cup, R.string.move_cup_what, "cup", 34, 44),
-    CAT("cat", R.string.move_cat, R.string.move_cat_what, "catawake", 10, 44),
+    CAT("cat", R.string.move_cat, R.string.move_cat_what, "catfly", 10, 44),
     MUSIC("music", R.string.move_music, R.string.move_music_what, "bars"),
     CLOCK("clock", R.string.move_clock, R.string.move_clock_what, "watch"),
     SCREENS("screens", R.string.move_screens, R.string.move_screens_what, "slide");
@@ -51,9 +51,34 @@ class MovesScreen(act: HomeActivity) : Screen(act) {
         line(null, act.getString(R.string.move_all), null, { act.prefs.movesOff.size < Moves.entries.size }) { on ->
             act.prefs.movesOff = if (on) emptySet() else Moves.entries.toSet()
         }
-        for (m in Moves.entries) line(m.sample, act.getString(m.title), act.getString(m.about), { act.prefs.moves(m) }) { on ->
+        for (m in Moves.entries) if (m == Moves.CAT) catLine() else line(m.sample, act.getString(m.title), act.getString(m.about), { act.prefs.moves(m) }) { on ->
             act.prefs.movesOff = if (on) act.prefs.movesOff - m else act.prefs.movesOff + m
         }
+    }
+
+    /** The cat has more to choose, so its line opens a page. */
+    private fun catLine() {
+        val r = row(62f)
+        val picture = IconView(act, ui, Math.round(36f * ui.s / 24) * 24 / ui.s)
+        r.addView(picture)
+        val words = LinearLayout(act).apply { orientation = VERTICAL }
+        words.addView(ui.label(act, 28f, act.getString(R.string.move_cat)), LayoutParams(MATCH, WRAP))
+        words.addView(ui.label(act, 19f, act.getString(R.string.move_cat_what), ui.pal.mid), LayoutParams(MATCH, WRAP))
+        r.addView(words, lp(0, WRAP, 1f, left = 14f))
+        val state = ui.label(act, 20f, "", ui.pal.mid)
+        r.addView(state)
+        val sample = act.prefs.catShows.takeIf { it != Cat.ALL } ?: Moves.CAT.sample
+        val show = {
+            val on = act.prefs.moves(Moves.CAT)
+            state.text = act.getString(if (on) R.string.on else R.string.off) + " >"
+            if (on) picture.play(sample) else picture.still(sample)
+        }
+        show()
+        shown.add(show)
+        ui.pressable(r)
+        r.setOnClickListener { act.open(CatScreen(act)) { MovesScreen(act) } }
+        rows.addView(r, LayoutParams(MATCH, WRAP))
+        rows.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
     }
 
     private fun line(sample: String?, title: String, about: String?, isOn: () -> Boolean, set: (Boolean) -> Unit) {
@@ -80,6 +105,72 @@ class MovesScreen(act: HomeActivity) : Screen(act) {
             set(!isOn())
             act.homeChanged()
             for (s in shown) s()
+        }
+        rows.addView(r, LayoutParams(MATCH, WRAP))
+        rows.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
+    }
+}
+
+fun catName(does: String): Int = when (does) {
+    "catsleep" -> R.string.cat_sleep
+    "catyawn" -> R.string.cat_yawn
+    "catfly" -> R.string.cat_fly
+    "catplay" -> R.string.cat_play
+    "cathappy" -> R.string.cat_happy
+    Cat.WALK -> R.string.cat_walk
+    else -> R.string.cat_all
+}
+
+/** Setup > Animations > Cat: whether it moves, and whether it does everything or always the same thing. */
+@SuppressLint("ViewConstructor")
+class CatScreen(act: HomeActivity) : Screen(act) {
+    private val rows = LinearLayout(act).apply { orientation = VERTICAL }
+
+    init {
+        addView(header(act, ui, R.string.move_cat), LayoutParams(MATCH, WRAP))
+        addView(note(act, ui, R.string.cat_note), lp(MATCH, WRAP, top = 8f))
+        addView(rule(act, ui.pal.ink), lp(MATCH, ui.px(2f), top = 12f))
+        val scroll = ScrollView(act).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = OVER_SCROLL_NEVER
+        }
+        scroll.addView(rows, LayoutParams(MATCH, WRAP))
+        addView(scroll, LayoutParams(MATCH, 0, 1f))
+        build()
+    }
+
+    private fun build() {
+        rows.removeAllViews()
+        val on = act.prefs.moves(Moves.CAT)
+        val switch = plainSwitch().apply { this.on = on }
+        line(null, act.getString(R.string.cat_moves), act.getString(R.string.cat_moves_what), switch, act.getString(if (on) R.string.on else R.string.off)) {
+            act.prefs.movesOff = if (on) act.prefs.movesOff + Moves.CAT else act.prefs.movesOff - Moves.CAT
+        }
+        for (choice in listOf(Cat.ALL) + Cat.CHOICES) {
+            val picked = act.prefs.catShows == choice
+            val mark = IconView(act, ui, 20f).apply { if (picked) set("check", "") else visibility = INVISIBLE }
+            line(if (choice == Cat.ALL) "catfly" else choice, act.getString(catName(choice)), if (choice == Cat.ALL) act.getString(R.string.cat_all_what) else null, mark, if (picked) act.getString(R.string.on) else "") {
+                act.prefs.catShows = choice
+            }
+        }
+    }
+
+    private fun line(sample: String?, title: String, about: String?, end: View, says: String, onTap: () -> Unit) {
+        val r = row(62f)
+        if (sample != null) r.addView(IconView(act, ui, Math.round(44f * ui.s / 24) * 24 / ui.s).apply {
+            if (act.prefs.moves(Moves.CAT)) play(sample) else still(sample)
+        })
+        val words = LinearLayout(act).apply { orientation = VERTICAL }
+        words.addView(ui.label(act, 28f, title, bold = sample == null), LayoutParams(MATCH, WRAP))
+        if (about != null) words.addView(ui.label(act, 19f, about, ui.pal.mid), LayoutParams(MATCH, WRAP))
+        r.addView(words, lp(0, WRAP, 1f, left = if (sample == null) 0f else 14f))
+        r.addView(end)
+        r.contentDescription = if (says.isEmpty()) title else "$title, $says"
+        ui.pressable(r)
+        r.setOnClickListener {
+            onTap()
+            act.homeChanged()
+            build()
         }
         rows.addView(r, LayoutParams(MATCH, WRAP))
         rows.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))

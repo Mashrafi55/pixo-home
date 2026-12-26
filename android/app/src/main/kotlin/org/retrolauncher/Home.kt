@@ -75,9 +75,12 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     }
     private val screen = Tile(R.string.screen_time)
     private val steps = Tile(R.string.steps)
-    /** Beside the steps: asleep at first, livelier as the steps go up. */
+    private val catBox = Tile(R.string.move_cat)
+    /** In its own block, or else beside the steps. */
     private val cat = IconView(act, ui, Math.round(54f * ui.s / 24) * 24 / ui.s).apply { visibility = GONE } // every dot is the same whole number of pixels
     private var catDoes = ""
+    private val walker = Steps(act, act.prefs) { showSteps() }
+    private var seen = false
     private val focus = Tile(R.string.focus)
     private val bars = BarsView(act, ui)
     private val progress = ProgressView(act, ui)
@@ -267,14 +270,18 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         if (has("event")) event.valueRow.addView(cup, lp(WRAP, WRAP, left = 8f))
         if (has("screen")) screen.valueRow.addView(bars, lp(WRAP, WRAP, left = 8f))
         if (has("steps")) {
-            steps.beside(cat)
+            if (!has("cat")) steps.beside(cat)
             steps.box.removeView(steps.sub)
             steps.box.addView(progress, lp(MATCH, WRAP, top = 9f))
+        }
+        if (has("cat")) {
+            catBox.beside(cat)
+            catBox.box.removeView(catBox.sub)
         }
         showWeather()
         showFocus()
         showData(HomeData())
-        showSteps(null)
+        showSteps()
         showTasks()
         showMusic()
         showAlerts()
@@ -555,8 +562,16 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     /** The home screen came into view or left it: music is only watched while it can be seen. */
     fun shown(on: Boolean) {
         if (on && has("music")) music.start() else music.stop()
+        seen = on
+        watchSteps()
         showMusic()
         showAlerts()
+    }
+
+    /** Steps are only listened to while home can be seen, and walking only if the cat can show it. */
+    private fun watchSteps() {
+        if (seen && (has("steps") || has("cat"))) walker.start(act.prefs.catShows == Cat.ALL) else walker.stop()
+        showSteps()
     }
 
     override fun onNotifications() {
@@ -583,6 +598,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         "holiday" -> holiday
         "screen" -> screen
         "focus" -> focus
+        "cat" -> catBox
         else -> steps
     }
 
@@ -861,6 +877,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     /** Steps are counted by the phone's own sensor, so there is no single app behind them: open a health app if there is one. */
     private fun openSteps() {
+        if (Health.possible && !Health.allowed(act) && act.prefs.number("healthAsked") == 0L) return act.askHealth()
         act.startFirst(
             listOf(
                 app("com.google.android.apps.fitness"),
@@ -964,30 +981,44 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         onApps()
     }
 
-    private fun showSteps(count: Int?) {
-        val ask = { act.ask(Manifest.permission.ACTIVITY_RECOGNITION) }
-        cat.visibility = if (count == null) GONE else VISIBLE
+    private fun showSteps() {
+        showCat()
+        if (!has("steps")) return
+        val open = { openSteps() }
         when {
             !Steps.available(act) -> {
                 steps.show(act.getString(R.string.no_sensor), "", null)
                 progress.tenths = 0
             }
             !Blocks.stepsAllowed(act) -> {
-                steps.show(act.getString(R.string.off), "", ask)
+                steps.show(act.getString(R.string.off), "") { act.ask(Manifest.permission.ACTIVITY_RECOGNITION) }
                 progress.tenths = 0
             }
             else -> {
-                val n = count ?: 0
-                steps.show(NumberFormat.getIntegerInstance().format(n), "") { openSteps() }
+                val n = walker.count ?: 0
+                steps.show(NumberFormat.getIntegerInstance().format(n), "", open)
                 progress.tenths = (n * 10 / STEP_GOAL).coerceIn(0, 10)
-                if (count == null) return
-                val does = Cat.mood(n, STEP_GOAL)
-                if (does != catDoes) {
-                    catDoes = does
-                    move(Moves.CAT, cat, does)
-                }
             }
         }
+    }
+
+    private fun showCat() {
+        val counts = Steps.available(act) && Blocks.stepsAllowed(act)
+        if (!has("cat") && (!has("steps") || !counts)) {
+            cat.visibility = GONE
+            return
+        }
+        // Until the first count is known the cat would show the wrong thing for a moment.
+        if (counts && !walker.ready) {
+            if (catDoes.isEmpty()) cat.visibility = INVISIBLE
+            return
+        }
+        cat.visibility = VISIBLE
+        val does = Cat.shows(act.prefs.catShows, walker.count, STEP_GOAL, walker.walking, System.currentTimeMillis())
+        if (does == catDoes) return
+        catDoes = does
+        if (act.prefs.moves(Moves.CAT)) cat.play(does, Moves.CAT.first, Moves.CAT.every, does == Cat.WALK) else cat.still(does)
+        if (has("cat")) catBox.show(act.getString(catName(does)), "") { act.open(CatScreen(act)) }
     }
 
     /**
@@ -1010,16 +1041,15 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         loadedAt = now
         val calendar = has("event") || has("holiday") || has("month") || has("upcoming") || has("info")
         if (calendar || has("screen")) Blocks.load(act, calendar, has("screen")) { showData(it) }
-        if (has("steps")) {
-            if (Steps.available(act) && Blocks.stepsAllowed(act)) Steps.read(act, act.prefs) { showSteps(it) } else showSteps(null)
-        }
+        if (force && seen) watchSteps() // a permission may have been given
     }
 
     /** Called once a minute while the home screen is visible. */
     fun tick() {
         val now = Calendar.getInstance()
         clock.set(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), act.prefs.clock24, spokenFormat.format(Date(now.timeInMillis)))
-        if (has("steps") && Steps.available(act) && Blocks.stepsAllowed(act)) Steps.read(act, act.prefs) { showSteps(it) }
+        walker.refresh()
+        showCat()
         val day = now.get(Calendar.DAY_OF_YEAR)
         if (day != shownDay) {
             shownDay = day

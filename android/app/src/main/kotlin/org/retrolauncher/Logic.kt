@@ -449,21 +449,135 @@ object Logic {
 
     /**
      * Steps for today from the phone's step sensor, which only counts since the last restart.
-     * [day] is today's date as a number; [counter] is the sensor's running total.
+     * [day] is today's date as a number, [last] the sensor's running total at the time [at], and [boot]
+     * the phone's own count of restarts (-1 if not known).
      */
-    class StepState(val day: Int, val base: Long, val carry: Long, val last: Long) {
+    class StepState(val day: Int, val base: Long, val carry: Long, val last: Long, val boot: Int = -1, val at: Long = 0) {
         fun today(): Int = (carry + last - base).coerceAtLeast(0).toInt()
+
+        fun save() = "$day|$base|$carry|$last|$boot|$at"
+
+        companion object {
+            /** Versions up to 0.2.4 saved only the first four numbers. */
+            fun read(saved: String?): StepState? {
+                val p = saved?.split('|')?.map { it.toLongOrNull() ?: return null } ?: return null
+                if (p.size != 4 && p.size != 6) return null
+                return StepState(p[0].toInt(), p[1], p[2], p[3], p.getOrNull(4)?.toInt() ?: -1, p.getOrNull(5) ?: 0)
+            }
+        }
     }
 
-    fun steps(old: StepState?, day: Int, counter: Long): StepState = when {
-        old == null || old.day != day -> StepState(day, counter, 0, counter)
-        counter < old.last -> StepState(day, 0, old.carry + old.last - old.base, counter) // phone restarted
-        else -> StepState(day, old.base, old.carry, counter)
+    /** Someone who looks at home this late has, most likely, few steps left that day. */
+    private const val LATE_MS = 3 * 60 * 60 * 1000L
+
+    /**
+     * The next state for a new sensor value [counter], read at [now]. [midnight] is when today began and [bootAt] when
+     * the phone was started. Steps between the last look and this one belong to today if that look was today or
+     * late yesterday; after an earlier look nobody can say, so they are left out.
+     */
+    fun steps(old: StepState?, day: Int, counter: Long, boot: Int, now: Long, midnight: Long, bootAt: Long): StepState {
+        // On a phone that does not start again from zero the number is far too high for the time since the start.
+        val fromZero = counter <= (now - bootAt).coerceAtLeast(0) / 1000 * 4
+        val today = bootAt >= midnight && fromZero
+        if (old == null) return StepState(day, if (today) 0 else counter, 0, counter, boot, now)
+        val known = boot >= 0 && old.boot >= 0
+        val restarted = if (known) boot != old.boot && fromZero else counter < old.last
+        // Without a restart the total cannot shrink: this is an old value the sensor had kept.
+        if (!restarted && counter < old.last && (known && boot == old.boot)) return if (old.day == day) old else StepState(day, old.last, 0, old.last, boot, now)
+        if (old.day == day) {
+            return if (restarted) StepState(day, 0, old.today().toLong(), counter, boot, now) else StepState(day, old.base, old.carry, counter, boot, now)
+        }
+        val late = old.at < midnight && old.at >= midnight - LATE_MS
+        val base = when {
+            restarted -> if (today) 0 else counter
+            late && counter >= old.last -> old.last
+            else -> counter
+        }
+        return StepState(day, base, 0, counter, boot, now)
+    }
+
+    /**
+     * The number of steps to show, from two sources. Android's Health Connect knows the whole day but is a minute or more
+     * behind; the sensor is quick but only sees what happens while it is listened to. So new steps are added at once, and
+     * Health Connect corrects the number upwards at any time, and downwards when nobody has walked for two minutes.
+     */
+    class DayCount {
+        private var day = -1
+        private var sensor: Int? = null
+        private var walkedAt = 0L
+        var shown: Int? = null
+            private set
+
+        private fun turn(d: Int) {
+            if (d == day) return
+            day = d
+            sensor = null
+            shown = null
+            walkedAt = 0
+        }
+
+        /** The sensor has counted [count] steps today. [alone]: there is no Health Connect to ask. [first]: see [health]. */
+        fun sensor(d: Int, count: Int, now: Long, alone: Boolean, first: Boolean) {
+            turn(d)
+            val more = count - (sensor ?: count)
+            sensor = count
+            if (alone) {
+                shown = count
+                return
+            }
+            if (more > 0) {
+                shown = shown?.plus(more)
+                walkedAt = now
+            }
+            if (first) shown = shown?.coerceAtLeast(count)
+        }
+
+        /** Health Connect has [total] steps for today. On the [first] day it may have begun in the middle, so the higher number counts. */
+        fun health(d: Int, total: Int, now: Long, first: Boolean) {
+            turn(d)
+            val n = if (first) maxOf(total, sensor ?: 0) else total
+            val s = shown
+            if (s == null || n > s || now - walkedAt > SETTLED_MS) shown = n
+        }
+
+        private companion object {
+            const val SETTLED_MS = 2 * 60 * 1000L
+        }
+    }
+
+    /**
+     * Is the person walking right now? Yes after [START] steps close together, so that picking up the phone does not count;
+     * no when [quiet] milliseconds have passed without a step. Times are milliseconds of one clock.
+     */
+    class Walk(private val quiet: Long = 3000, private val window: Long = 4000) {
+        private val times = ArrayDeque<Long>()
+        private var walking = false
+
+        /** [count] steps were made at [at], and it is now [now]. Ones that arrive late say nothing about this moment. */
+        fun step(at: Long, now: Long, count: Int = 1) {
+            if (now - at > quiet) return
+            repeat(count.coerceAtMost(START)) { times.addLast(at) }
+            while (times.size > START) times.removeFirst()
+            if (times.size == START && at - times.first() <= window) walking = true
+        }
+
+        fun walking(now: Long): Boolean {
+            val last = times.lastOrNull()
+            if (last == null || now - last > quiet) {
+                walking = false
+                times.clear()
+            }
+            return walking
+        }
+
+        private companion object {
+            const val START = 4
+        }
     }
 
     /** Home blocks, in their default order. The small ones sit two to a row. */
-    val BLOCKS = listOf("clock", "weather", "info", "music", "month", "upcoming", "event", "holiday", "screen", "steps", "focus", "tasks", "alerts", "apps")
-    val SMALL = setOf("event", "holiday", "screen", "steps", "focus")
+    val BLOCKS = listOf("clock", "weather", "info", "music", "month", "upcoming", "event", "holiday", "screen", "steps", "cat", "focus", "tasks", "alerts", "apps")
+    val SMALL = setOf("event", "holiday", "screen", "steps", "cat", "focus")
 
     /** Blocks that need notification access, which the light edition does not have. */
     private val NEED_ACCESS = setOf("music", "alerts")

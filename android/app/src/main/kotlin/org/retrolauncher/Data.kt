@@ -16,6 +16,12 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.health.connect.AggregateRecordsRequest
+import android.health.connect.AggregateRecordsResponse
+import android.health.connect.HealthConnectException
+import android.health.connect.HealthConnectManager
+import android.health.connect.TimeInstantRangeFilter
+import android.health.connect.datatypes.StepsRecord
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
@@ -25,7 +31,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.OutcomeReceiver
 import android.os.Process
+import android.os.SystemClock
+import android.os.ext.SdkExtensions
 import android.provider.CalendarContract
 import android.provider.Settings
 import android.telephony.PhoneStateListener
@@ -37,6 +46,7 @@ import android.telephony.TelephonyManager
 import android.util.Log
 import java.net.URL
 import java.net.URLEncoder
+import java.time.Instant
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -359,35 +369,168 @@ object Blocks {
 
 // ---------------------------------------------------------------- steps
 
-/** Reads the phone's step sensor once and lets go of it again; nothing keeps listening. */
-object Steps {
-    fun available(ctx: Context): Boolean =
-        (ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager).getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null
+/**
+ * Android's own store for health data. From Android 14 on it counts steps by itself, all day, as soon as one app
+ * may read them, so nothing of the launcher has to keep running. Only today's total is asked for.
+ */
+object Health {
+    const val PERMISSION = "android.permission.health.READ_STEPS"
 
-    fun read(ctx: Context, prefs: Prefs, done: (Int) -> Unit) {
-        val sm = ctx.applicationContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return
-        val listener = object : SensorEventListener {
-            override fun onSensorChanged(event: SensorEvent) {
-                sm.unregisterListener(this)
-                val c = Calendar.getInstance()
-                val day = c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR)
-                val old = prefs.text("steps")?.split('|')?.takeIf { it.size == 4 }?.let {
-                    try {
-                        Logic.StepState(it[0].toInt(), it[1].toLong(), it[2].toLong(), it[3].toLong())
-                    } catch (e: NumberFormatException) {
-                        null
-                    }
-                }
-                val s = Logic.steps(old, day, event.values[0].toLong())
-                prefs.put("steps", "${s.day}|${s.base}|${s.carry}|${s.last}")
-                done(s.today())
-            }
+    /** The first Android 14 update in which Health Connect counts steps itself. */
+    private const val COUNTS_STEPS = 20
 
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    val possible: Boolean = Build.VERSION.SDK_INT >= 34 && SdkExtensions.getExtensionVersion(34) >= COUNTS_STEPS
+
+    fun allowed(ctx: Context) = possible && ctx.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
+
+    /** Gives today's steps on the main thread, or null when there are none yet or Health Connect did not answer. */
+    @TargetApi(34)
+    fun read(ctx: Context, done: (Int?) -> Unit) {
+        try {
+            val health = ctx.getSystemService(HealthConnectManager::class.java) ?: return done(null)
+            val today = TimeInstantRangeFilter.Builder().setStartTime(Instant.ofEpochMilli(Blocks.startOfDay())).setEndTime(Instant.now()).build()
+            val ask = AggregateRecordsRequest.Builder<Long>(today).addAggregationType(StepsRecord.STEPS_COUNT_TOTAL).build()
+            health.aggregate(ask, ctx.mainExecutor, object : OutcomeReceiver<AggregateRecordsResponse<Long>, HealthConnectException> {
+                override fun onResult(result: AggregateRecordsResponse<Long>) = done(result.get(StepsRecord.STEPS_COUNT_TOTAL)?.toInt())
+                override fun onError(error: HealthConnectException) = done(null)
+            })
+        } catch (e: RuntimeException) {
+            done(null)
         }
-        sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL)
-        main.postDelayed({ sm.unregisterListener(listener) }, 5000)
+    }
+}
+
+/**
+ * Today's steps, and whether the person is walking right now. It listens to the phone's step sensors only between
+ * [start] and [stop], that is while home can be seen. [changed] is called when the count or the walking changes.
+ */
+class Steps(ctx: Context, private val prefs: Prefs, private val changed: () -> Unit) {
+    private val ctx = ctx.applicationContext
+    private val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    private val counter: Sensor? = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+    private val detector: Sensor? = sm.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
+    private val boot = Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, -1)
+    // The counter may be ten seconds behind, the detector two.
+    private val walk = if (detector != null) Logic.Walk() else Logic.Walk(10_000, 10_000)
+    private var on = false
+    private var settled = false
+    private var lastValue: Long? = null
+    private var asked = 0
+
+    val count: Int? get() = day.shown
+
+    /** False only for the first moment, while the count is still being asked for. */
+    val ready: Boolean get() = day.shown != null || settled
+    var walking = false
+        private set
+
+    fun start(watchWalk: Boolean) {
+        stop()
+        if (counter == null || !Blocks.stepsAllowed(ctx)) return
+        on = true
+        settled = false
+        lastValue = null
+        sm.registerListener(counting, counter, SensorManager.SENSOR_DELAY_NORMAL)
+        if (watchWalk) {
+            sm.registerListener(stepping, detector ?: counter, SensorManager.SENSOR_DELAY_NORMAL)
+        }
+        main.postDelayed(settle, SETTLE_MS)
+        refresh()
+    }
+
+    fun stop() {
+        if (!on) return
+        on = false
+        asked++
+        sm.unregisterListener(counting)
+        sm.unregisterListener(stepping)
+        main.removeCallbacks(settle)
+        main.removeCallbacks(rest)
+        if (!settled) lastValue?.let { take(it) } // home was seen only for a moment
+        walking = false
+    }
+
+    /** Asks Health Connect again; once a minute is as often as it learns something new. */
+    fun refresh() {
+        if (!on || !Health.allowed(ctx)) return
+        if (prefs.number("healthDay") == 0L) prefs.put("healthDay", today().toLong())
+        val n = ++asked
+        Health.read(ctx) {
+            if (n != asked) return@read
+            silent = it == null
+            if (it != null) day.health(today(), it, System.currentTimeMillis(), firstDay())
+            else lastValue?.let { v -> if (settled) take(v) }
+            changed()
+        }
+    }
+
+    private fun firstDay() = prefs.number("healthDay") == today().toLong()
+
+    /** The first value can be one the sensor kept from its last use, so the newest of the first moment is taken. */
+    private val settle = Runnable {
+        settled = true
+        lastValue?.let { take(it) }
+        changed()
+    }
+
+    private val counting = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            lastValue = event.values[0].toLong()
+            if (!settled) return
+            take(event.values[0].toLong())
+            changed()
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+
+    private fun take(value: Long) {
+        val now = System.currentTimeMillis()
+        val s = Logic.steps(Logic.StepState.read(prefs.text("steps")), today(), value, boot, now, Blocks.startOfDay(), now - SystemClock.elapsedRealtime())
+        prefs.put("steps", s.save())
+        day.sensor(s.day, s.today(), now, silent || !Health.allowed(ctx), firstDay())
+    }
+
+    private var before = -1L
+    private val stepping = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            val now = SystemClock.elapsedRealtime()
+            // Some phones use another clock for their sensors; a time that makes no sense is taken as "now".
+            val at = (event.timestamp / 1_000_000).let { if (now - it in 0..60_000) it else now }
+            if (event.sensor.type == Sensor.TYPE_STEP_DETECTOR) walk.step(at, now) else {
+                val total = event.values[0].toLong()
+                if (before in 0 until total) walk.step(at, now, (total - before).toInt())
+                before = total
+            }
+            check()
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+
+    private val rest = Runnable { check() }
+
+    private fun check() {
+        val now = walk.walking(SystemClock.elapsedRealtime())
+        main.removeCallbacks(rest)
+        if (now) main.postDelayed(rest, 500)
+        if (now == walking) return
+        walking = now
+        changed()
+    }
+
+    companion object {
+        private const val SETTLE_MS = 1200L
+
+        /** Kept while the launcher runs, also when home is built again. */
+        private val day = Logic.DayCount()
+        /** Health Connect had nothing to say, so the sensor counts alone. */
+        private var silent = false
+
+        fun available(ctx: Context): Boolean =
+            (ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager).getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null
+
+        private fun today(): Int = Calendar.getInstance().let { it.get(Calendar.YEAR) * 1000 + it.get(Calendar.DAY_OF_YEAR) }
     }
 }
 

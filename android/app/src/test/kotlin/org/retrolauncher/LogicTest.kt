@@ -132,15 +132,87 @@ class LogicTest {
         assertEquals("2h 05m", Logic.duration(125))
     }
 
+    private val hour = 60 * 60 * 1000L
+    private val midnight = 1000 * 24 * hour
+    private val longAgo = midnight - 90 * hour
+
     @Test fun stepsAcrossDayAndRestart() {
-        var s = Logic.steps(null, 1, 1000)
+        fun next(s: Logic.StepState?, day: Int, count: Long, boot: Int, now: Long, bootAt: Long = longAgo) =
+            Logic.steps(s, day, count, boot, now, midnight + (day - 1) * 24 * hour, bootAt)
+        var s = next(null, 1, 1000, 5, midnight + 8 * hour)
         assertEquals(0, s.today())
-        s = Logic.steps(s, 1, 1500)
+        s = next(s, 1, 1500, 5, midnight + 9 * hour)
         assertEquals(500, s.today())
-        s = Logic.steps(s, 1, 40) // restart: sensor starts again from zero
-        assertEquals(540, s.today())
-        s = Logic.steps(s, 2, 90) // next day
-        assertEquals(0, s.today())
+        assertEquals(500, next(s, 1, 1200, 5, midnight + 9 * hour).today()) // an old value the sensor had kept
+        val restarted = next(s, 1, 40, 6, midnight + 10 * hour, midnight + 9 * hour + 1000)
+        assertEquals(540, restarted.today())
+        // More steps since the restart than before it: only the restart count shows it.
+        assertEquals(500 + 2000, next(s, 1, 2000, 6, midnight + 12 * hour, midnight + 9 * hour + 1000).today())
+        // Next morning: last seen at 9 in the morning, so nobody knows whose steps the 700 are.
+        assertEquals(0, next(s, 2, 2200, 5, midnight + 31 * hour).today())
+        // Last seen at 11 PM: they are today's.
+        val evening = next(s, 1, 1600, 5, midnight + 23 * hour)
+        assertEquals(700, next(evening, 2, 2300, 5, midnight + 31 * hour).today())
+        // Restarted this morning: everything since then is today's.
+        assertEquals(300, next(evening, 2, 300, 6, midnight + 32 * hour, midnight + 31 * hour).today())
+        assertEquals(300, next(null, 2, 300, 6, midnight + 32 * hour, midnight + 31 * hour).today())
+        // Without a restart count, as saved by older versions, a smaller number still means a restart.
+        assertEquals(540, next(Logic.StepState.read("1|1000|0|1500"), 1, 40, 6, midnight + 10 * hour, midnight + 9 * hour).today())
+    }
+
+    @Test fun savedStepsAreRead() {
+        val s = Logic.StepState(3, 10, 20, 30, 4, 50)
+        assertEquals(s.save(), Logic.StepState.read(s.save())!!.save())
+        assertEquals("1|2|3|4|-1|0", Logic.StepState.read("1|2|3|4")!!.save())
+        for (bad in listOf(null, "", "1|2", "a|b|c|d")) assertEquals(null, Logic.StepState.read(bad))
+    }
+
+    @Test fun healthConnectAndSensorAreNotAddedUp() {
+        val d = Logic.DayCount()
+        d.sensor(1, 100, 1000, false, false)
+        assertEquals(null, d.shown) // waits for Health Connect
+        d.health(1, 3000, 1000, false)
+        assertEquals(3000, d.shown)
+        d.sensor(1, 120, 2000, false, false)
+        assertEquals(3020, d.shown)
+        d.health(1, 3010, 60_000, false) // a little behind: keep the higher number
+        assertEquals(3020, d.shown)
+        d.health(1, 3025, 90_000, false)
+        assertEquals(3025, d.shown)
+        d.health(1, 3015, 200_000, false) // nobody walked for a while: Health Connect is right
+        assertEquals(3015, d.shown)
+        d.health(2, 5, 300_000, false)
+        assertEquals(5, d.shown)
+        // The first day Health Connect starts in the middle, in either order.
+        val first = Logic.DayCount()
+        first.sensor(1, 800, 0, false, true)
+        first.health(1, 3, 0, true)
+        assertEquals(800, first.shown)
+        val other = Logic.DayCount()
+        other.health(1, 3, 0, true)
+        other.sensor(1, 800, 0, false, true)
+        assertEquals(800, other.shown)
+        val alone = Logic.DayCount()
+        alone.sensor(1, 70, 0, true, false)
+        assertEquals(70, alone.shown)
+    }
+
+    @Test fun walkingStartsAndStops() {
+        val w = Logic.Walk()
+        for (t in listOf(0L, 600L, 1200L)) w.step(t, t)
+        assertEquals(false, w.walking(1200)) // three steps can be a phone picked up
+        w.step(1800, 1900)
+        assertEquals(true, w.walking(1900))
+        assertEquals(true, w.walking(4700))
+        assertEquals(false, w.walking(4900))
+        for (t in listOf(10_000L, 13_000L, 16_000L, 19_000L, 22_000L)) w.step(t, t) // too slow for a walk
+        assertEquals(false, w.walking(22_000))
+        for (t in 30_000L..34_000L step 500) w.step(t, 60_000) // an old walk, reported late
+        assertEquals(false, w.walking(60_000))
+        val slow = Logic.Walk(10_000, 10_000)
+        slow.step(0, 0, 9)
+        assertEquals(true, slow.walking(9000))
+        assertEquals(false, slow.walking(11_000))
     }
 
     @Test fun presetsListEveryBlockOnce() {
@@ -364,9 +436,24 @@ class LogicTest {
 
     @Test fun catFollowsTheSteps() {
         val moods = listOf(0, 1999, 2000, 3999, 4000, 6000, 7999, 8000, 30000).map { Cat.mood(it, 8000) }
-        assertEquals(listOf("catsleep", "catsleep", "catnap", "catnap", "catawake", "catwalk", "catwalk", "cathappy", "cathappy"), moods)
+        assertEquals(listOf("catsleep", "catsleep", "catyawn", "catyawn", "catfly", "catplay", "catplay", "cathappy", "cathappy"), moods)
         assertEquals("catsleep", Cat.mood(-5, 8000))
-        for (name in Cat.NAMES) for (f in Icons.reel(name)) assertEquals(name, setOf(24), f.map { it.length }.toSet() + f.size)
+        for (name in Cat.CHOICES) for (f in Icons.reel(name)) assertEquals(name, setOf(24), f.map { it.length }.toSet() + f.size)
+    }
+
+    @Test fun catDoesWhatWasChosen() {
+        assertEquals("catplay", Cat.shows(Cat.ALL, 6500, 8000, false, 0))
+        assertEquals(Cat.WALK, Cat.shows(Cat.ALL, 6500, 8000, true, 0))
+        assertEquals(Cat.WALK, Cat.shows(Cat.ALL, null, 8000, true, 0))
+        for (c in Cat.CHOICES) for (n in listOf(null, 0, 9000)) for (w in listOf(true, false)) assertEquals(c, Cat.shows(c, n, 8000, w, 0))
+        // Without steps it does them all, ten minutes each.
+        assertEquals(Cat.NAMES, (0L..4L).map { Cat.shows(Cat.ALL, null, 8000, false, it * 600_000 + 5) })
+    }
+
+    @Test fun aHomeSavedBeforeTheCatBlockStaysTheSame() {
+        val old = Logic.parseBlocks("clock:1,steps:1,apps:1", "dashboard")
+        assertEquals(listOf("clock", "steps", "apps"), old.filter { it.second }.map { it.first })
+        assertEquals(true, ("cat" to false) in old)
     }
 
     @Test fun animationsAreSwitchedOneByOne() {

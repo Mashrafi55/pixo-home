@@ -91,6 +91,11 @@ class Prefs(ctx: Context) {
 
     fun moves(m: Moves): Boolean = m !in movesOff
 
+    /** What the cat does: [Cat.ALL], or the name of the one thing it always does. */
+    var catShows: String
+        get() = sp.getString("catShows", null)?.takeIf { it in Cat.CHOICES } ?: Cat.ALL
+        set(v) = sp.edit().putString("catShows", v).apply()
+
     /** Icons in the All apps list. Off by default: the list is plain text, and only home has icons. */
     var listIcons: Boolean
         get() = sp.getBoolean("listIcons", false)
