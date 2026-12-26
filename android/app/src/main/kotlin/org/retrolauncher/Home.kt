@@ -666,10 +666,12 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     fun shown(on: Boolean) {
         if (on && (has("music") || act.prefs.catHome && act.prefs.moves(Moves.DANCE))) music.start() else music.stop()
         seen = on
-        watchSteps()
+        if (on) showSteps() else watchSteps() // when home comes back, [listen] follows after the first picture
         showMusic()
         showAlerts()
     }
+
+    fun listen() = watchSteps()
 
     /** Steps are only listened to while home can be seen, and walking only if the cat can show it. */
     private fun watchSteps() {

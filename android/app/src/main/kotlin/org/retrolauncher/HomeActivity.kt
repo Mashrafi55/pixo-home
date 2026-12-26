@@ -32,6 +32,7 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.DisplayMetrics
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -96,6 +97,8 @@ class HomeActivity : Activity() {
 
     private val ticker = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            // Android repeats old notices when listening starts, but home has just looked for itself. Only the hotspot is told no other way.
+            if (isInitialStickyBroadcast && intent.action != HOTSPOT_CHANGED) return
             when (intent.action) {
                 Intent.ACTION_BATTERY_CHANGED -> showBattery(intent)
                 Intent.ACTION_AIRPLANE_MODE_CHANGED -> showNetwork()
@@ -195,8 +198,15 @@ class HomeActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        ui = Ui(this, prefs)
+        // What a start waits for is read side by side: the apps, the fonts and the look of the phone's own bar.
         repo = AppRepo.get(this)
+        if (!repo.loaded) {
+            repo.load()
+            val app = applicationContext
+            thread(name = "bar") { SignalStyle.of(app) }
+            Ui.warm(this, prefs)
+        }
+        ui = Ui(this, prefs)
         styleWindow()
 
         root = FrameLayout(this)
@@ -219,7 +229,7 @@ class HomeActivity : Activity() {
 
         repo.listeners.add(appsListener)
         repo.iconListeners.add(iconListener)
-        if (repo.loaded) onApps() else repo.load()
+        if (repo.loaded) onApps()
         if (reopenSetup) {
             reopenSetup = false
             open(SetupScreen(this))
@@ -273,18 +283,28 @@ class HomeActivity : Activity() {
             screen?.onNotifications()
         }
         home.shown(true)
+        Choreographer.getInstance().removeFrameCallback(nextFrame)
+        Choreographer.getInstance().postFrameCallback(nextFrame)
         screen?.onShown()
         if (screen == null) root.post { PhoneWall.sync(this) }
         if (repo.loaded) home.onApps()
         wifiLevel = -1
-        watchSince = SystemClock.uptimeMillis()
         newUntil = 0
         wifiWorks = true
         mobileWorks = true
         onCable = false
         onMobileData = false
         onVpn = false
+    }
+
+    private val nextFrame = Choreographer.FrameCallback { root.post(listen) }
+
+    /** Steps, signal and network: asking for them takes a slow phone a while, so home is drawn first. */
+    private val listen = Runnable {
+        if (!started || watching) return@Runnable
+        home.listen()
         signalWatcher.start()
+        watchSince = SystemClock.uptimeMillis()
         try {
             (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).let {
                 it.registerDefaultNetworkCallback(networkWatcher)
@@ -304,6 +324,8 @@ class HomeActivity : Activity() {
         unregisterReceiver(ticker)
         (getSystemService(AUDIO_SERVICE) as AudioManager).unregisterAudioDeviceCallback(soundWatcher)
         NotifyService.onChange = null
+        Choreographer.getInstance().removeFrameCallback(nextFrame)
+        root.removeCallbacks(listen)
         home.shown(false)
         signalWatcher.stop()
         if (watching) {

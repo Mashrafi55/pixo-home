@@ -257,7 +257,7 @@
     <string name="signal_desc">Mobile signal %d of 4</string>
     <string name="calendar">Calendar</string>
     <string name="edit_home">Edit home</string>
-    <string name="edit_home_what">Clock, weather, blocks</string>
+    <string name="edit_home_what">Clock, blocks</string>
     <string name="edit_home_note">Hold a block and drag it to move it. Switch it off to remove it. On home you can hold and drag them too.</string>
     <string name="done">Done</string>
     <string name="arrange_apps">Arrange apps</string>

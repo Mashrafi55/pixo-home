@@ -308,6 +308,41 @@ object Logic {
         return out
     }
 
+    /**
+     * Adds up the time in which an app was in front, for each day between two of the [starts]. Two apps side by side
+     * count once. The numbers of the events are Android's: 1 in front, 2 no longer, 16 screen off, 26 phone off.
+     */
+    class ScreenCount(private val starts: LongArray, private val homes: Set<String>) {
+        val ms = LongArray(starts.size - 1)
+        private val front = HashSet<String>()
+        private var since = 0L
+
+        fun add(time: Long, event: Int, app: String?, page: String?) {
+            if (event != 1 && event != 2 && event != 16 && event != 26) return
+            end(time)
+            val key = "$app/$page"
+            when (event) {
+                1 -> if (app !in homes) front.add(key)
+                2 -> front.remove(key)
+                else -> front.clear()
+            }
+        }
+
+        /** Counts up to this moment. */
+        fun end(time: Long) {
+            if (front.isNotEmpty()) for (i in ms.indices) ms[i] += (minOf(time, starts[i + 1]) - maxOf(since, starts[i])).coerceAtLeast(0)
+            since = time
+        }
+    }
+
+    /** Minutes for each day, by the time the day began. */
+    fun parseDays(saved: String?): Map<Long, Int> = saved.orEmpty().split(',').mapNotNull {
+        val day = it.substringBefore(':').toLongOrNull() ?: return@mapNotNull null
+        day to (it.substringAfter(':', "").toIntOrNull() ?: return@mapNotNull null)
+    }.toMap()
+
+    fun formatDays(days: Map<Long, Int>): String = days.entries.joinToString(",") { "${it.key}:${it.value}" }
+
     fun formatStyles(styles: Map<String, String>): String = styles.entries.joinToString("\n") { it.value + " " + it.key }
 
     /**
@@ -315,6 +350,12 @@ object Logic {
      * [rows] is null when the app's icon could not be turned into a drawing.
      */
     class SavedIcon(val stamp: String, val style: String, val rows: Array<String>?)
+
+    /** An app's name as it is saved: [mark] changes when the app is updated or the phone's language is switched. */
+    fun packName(mark: String, name: String): String = "$mark $name"
+
+    /** The saved name, or null when there is none or it may be out of date. */
+    fun unpackName(saved: String?, mark: String): String? = saved?.takeIf { it.startsWith("$mark ") }?.substring(mark.length + 1)?.ifEmpty { null }
 
     fun packIcon(icon: SavedIcon): String = icon.stamp + " " + icon.style + " " + (icon.rows?.joinToString("/") ?: "-")
 

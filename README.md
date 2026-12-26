@@ -136,7 +136,7 @@ Choose one. You can change to the other at any time and keep your set-up.
 1. Open the file you downloaded. Android asks once to allow installing from your browser. If Play Protect says it has not seen the app before, let it scan the app, then install.
 2. Press the Home button and choose **Pixo Home**.
 
-This is an early **test version**, tried on a Pixel 7 and emulators, and an earlier version on a Redmi 15. Older versions are under [Releases](https://github.com/Mashrafi55/pixo-home/releases).
+This is an early **test version**, tried on a Pixel 7 (full), a Redmi 15 (light) and emulators. Older versions are under [Releases](https://github.com/Mashrafi55/pixo-home/releases).
 
 **Why two?** On some phones Google Play Protect blocks every app from a browser that can ask for notification access or accessibility ("App blocked to protect your device"). The light version has neither.
 

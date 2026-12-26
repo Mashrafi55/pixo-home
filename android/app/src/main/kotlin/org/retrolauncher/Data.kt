@@ -4,9 +4,11 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.annotation.TargetApi
 import android.app.AppOpsManager
+import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.database.ContentObserver
@@ -52,6 +54,9 @@ import java.time.Instant
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import javax.net.ssl.HttpsURLConnection
 import kotlin.concurrent.thread
 import kotlin.math.max
@@ -255,6 +260,7 @@ class HomeData {
 class Upcoming(val title: String, val time: Long, val allDay: Boolean)
 
 object Blocks {
+    private const val LEAD = 3 * 60 * 60 * 1000L
     private const val DAY = 24 * 60 * 60 * 1000L
 
     fun calendarAllowed(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
@@ -365,18 +371,40 @@ object Blocks {
         }.timeInMillis
     }
 
+    /**
+     * Counted from the moments apps came to the front and left. Android's own daily totals are no use here: its "days"
+     * start whenever it likes, on some phones in the middle of the morning. Past days are counted once and then kept.
+     */
     private fun screenTime(ctx: Context, d: HomeData) {
         val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val today = startOfDay()
-        val from = today - 6 * DAY
-        val ms = LongArray(7)
-        for (s in usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, from, System.currentTimeMillis())) {
-            if (s.packageName == ctx.packageName || s.totalTimeInForeground <= 0) continue
-            val i = ((startOfDay(s.firstTimeStamp) - from + DAY / 2) / DAY).toInt()
-            if (i in 0..6) ms[i] += s.totalTimeInForeground
+        val prefs = Prefs(ctx)
+        val now = System.currentTimeMillis()
+        val days = LongArray(8)
+        val day = Calendar.getInstance().apply {
+            timeInMillis = startOfDay(now)
+            add(Calendar.DAY_OF_YEAR, -6)
         }
-        d.screenDays = IntArray(7) { (ms[it] / 60000L).toInt() }
+        for (i in 0..7) {
+            days[i] = day.timeInMillis
+            day.add(Calendar.DAY_OF_YEAR, 1)
+        }
+        val known = Logic.parseDays(prefs.text("screenPast"))
+        val first = (0..5).firstOrNull { days[it] !in known } ?: 6
+        // A little earlier, for an app that was already open at midnight.
+        val events = usm.queryEvents(days[first] - LEAD, now) ?: return
+        val count = Logic.ScreenCount(days, homes(ctx))
+        val e = UsageEvents.Event()
+        while (events.getNextEvent(e)) count.add(e.timeStamp, e.eventType, e.packageName, e.className)
+        count.end(now)
+        d.screenDays = IntArray(7) { if (it < first) known.getValue(days[it]) else (count.ms[it] / 60000L).toInt() }
+        val past = (0..5).associate { days[it] to d.screenDays[it] }
+        if (past != known) prefs.put("screenPast", Logic.formatDays(past))
     }
+
+    /** Looking at a home screen is not using an app. Android's settings also name themselves as one, for emergencies. */
+    private fun homes(ctx: Context): Set<String> =
+        ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+            .mapTo(HashSet()) { it.activityInfo.packageName } - "com.android.settings" + ctx.packageName
 }
 
 // ---------------------------------------------------------------- steps
@@ -452,11 +480,11 @@ class Steps(ctx: Context, private val prefs: Prefs, private val changed: () -> U
         lastValue = null
         shake = Logic.Shake()
         waiting.clear()
-        sm.registerListener(counting, counter, SensorManager.SENSOR_DELAY_NORMAL)
-        // Handed over once a second in one go, so the processor hardly notices.
-        motion?.let { sm.registerListener(moving, it, MOTION_US, MOTION_LATE_US) }
-        if (watchWalk) {
-            sm.registerListener(stepping, detector ?: counter, SensorManager.SENSOR_DELAY_NORMAL)
+        sensors.execute {
+            sm.registerListener(counting, counter, SensorManager.SENSOR_DELAY_NORMAL, main)
+            // Handed over once a second in one go, so the processor hardly notices.
+            motion?.let { sm.registerListener(moving, it, MOTION_US, MOTION_LATE_US, main) }
+            if (watchWalk) sm.registerListener(stepping, detector ?: counter, SensorManager.SENSOR_DELAY_NORMAL, main)
         }
         main.postDelayed(settle, SETTLE_MS)
         refresh()
@@ -466,9 +494,11 @@ class Steps(ctx: Context, private val prefs: Prefs, private val changed: () -> U
         if (!on) return
         on = false
         asked++
-        sm.unregisterListener(counting)
-        sm.unregisterListener(stepping)
-        sm.unregisterListener(moving)
+        sensors.execute {
+            sm.unregisterListener(counting)
+            sm.unregisterListener(stepping)
+            sm.unregisterListener(moving)
+        }
         main.removeCallbacks(judge)
         while (waiting.isNotEmpty()) judge.run()
         main.removeCallbacks(settle)
@@ -502,6 +532,7 @@ class Steps(ctx: Context, private val prefs: Prefs, private val changed: () -> U
 
     private val counting = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
+            if (!on) return
             val value = event.values[0].toLong()
             val at = event.timestamp / 1_000_000
             if (settled) {
@@ -534,6 +565,7 @@ class Steps(ctx: Context, private val prefs: Prefs, private val changed: () -> U
 
     private val moving = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
+            if (!on) return
             val (x, y, z) = event.values
             shake.add(event.timestamp / 1_000_000, sqrt((x * x + y * y + z * z).toDouble()))
         }
@@ -551,6 +583,7 @@ class Steps(ctx: Context, private val prefs: Prefs, private val changed: () -> U
     private var before = -1L
     private val stepping = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
+            if (!on) return
             val now = SystemClock.elapsedRealtime()
             // Some phones use another clock for their sensors; a time that makes no sense is taken as "now".
             val at = (event.timestamp / 1_000_000).let { if (now - it in 0..60_000) it else now }
@@ -579,6 +612,8 @@ class Steps(ctx: Context, private val prefs: Prefs, private val changed: () -> U
     companion object {
         private const val SETTLE_MS = 1200L
         private const val JUDGE_MS = 1300L
+        /** Switching a sensor on or off takes a slow phone some time. One thread does it, in order, and ends when it has nothing to do. */
+        private val sensors = ThreadPoolExecutor(0, 1, 5, TimeUnit.SECONDS, LinkedBlockingQueue())
         /** The step counter may be this far behind. */
         private const val SPAN_MS = 10_000L
         private const val MOTION_US = 40_000
@@ -655,6 +690,8 @@ class SignalStyle private constructor(
         /** Makers that keep plain Android's own icons; the rest carry these pictures unused, so they must not be trusted there. */
         private val PLAIN = setOf("google", "motorola", "sony", "fairphone", "hmd global", "nokia")
 
+        /** Also asked for beside the main thread at the start; whoever comes second waits for the first. */
+        @Synchronized
         fun of(ctx: Context): SignalStyle = saved ?: read(ctx).also { saved = it }
 
         private fun read(ctx: Context): SignalStyle {

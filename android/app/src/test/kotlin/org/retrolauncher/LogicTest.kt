@@ -349,6 +349,8 @@ class LogicTest {
     }
 
     @Test fun savedIconsSurviveRoundTripAndBadInput() {
+        assertEquals("My App 2", Logic.unpackName(Logic.packName("a1", "My App 2"), "a1"))
+        for (old in listOf(null, "", "a1 ", "a12 Clock", "b1 Clock")) assertNull(old, Logic.unpackName(old, "a1"))
         val icon = Logic.unpackIcon(Logic.packIcon(Logic.SavedIcon("a1", "shape", arrayOf("#.", "+#"))), 2)!!
         assertEquals("a1", icon.stamp)
         assertEquals("shape", icon.style)
@@ -725,5 +727,25 @@ class LogicTest {
         assertTrue(drawn.all { it == Scene.COLS })
         assertEquals(Rickshaw.FULL.size, Rickshaw.HOME.size)
         for (s in listOf(Lily.DARK, Lily.LIGHT, Lily.DARK_HOME, Lily.LIGHT_HOME)) assertEquals(7, s.size)
+    }
+
+    @Test
+    fun screenTimeStartsAtMidnight() {
+        val c = Logic.ScreenCount(longArrayOf(1000, 2000, 3000), setOf("home"))
+        c.add(900, 1, "a", "x") // open since before the first day
+        c.add(1100, 2, "a", "x")
+        c.add(1100, 1, "home", "h") // home does not count
+        c.add(1500, 2, "home", "h")
+        c.add(1900, 1, "a", "x") // across midnight, for a while beside another app
+        c.add(2050, 1, "b", "y")
+        c.add(2100, 2, "a", "x")
+        c.add(2100, 7, "b", "y") // not one of ours
+        c.add(2200, 16, "android", null) // the screen goes off, and nothing else is said
+        c.add(2500, 1, "b", "y")
+        c.end(2600) // still open now
+        assertEquals(listOf(200L, 300L), c.ms.toList())
+        val days = mapOf(5L to 10, 6L to 0)
+        assertEquals(days, Logic.parseDays(Logic.formatDays(days)))
+        for (bad in listOf(null, "", "x", "5", "5:y")) assertEquals(bad, emptyMap<Long, Int>(), Logic.parseDays(bad))
     }
 }

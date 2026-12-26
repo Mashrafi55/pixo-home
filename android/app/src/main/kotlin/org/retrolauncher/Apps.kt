@@ -48,6 +48,7 @@ class AppRepo private constructor(private val ctx: Context) {
     private val launcherApps = ctx.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
     private val main = Handler(Looper.getMainLooper())
     private var loading = false
+    private var watched = false // only the "apps" thread uses it, and there is never more than one
     private var again = false
 
     var apps: List<AppEntry> = emptyList()
@@ -59,7 +60,8 @@ class AppRepo private constructor(private val ctx: Context) {
         private set
     val listeners = ArrayList<() -> Unit>()
 
-    init {
+    /** Before the first list is read, so no change in between is missed. */
+    private fun watch() {
         launcherApps.registerCallback(object : LauncherApps.Callback() {
             override fun onPackageRemoved(packageName: String, user: UserHandle) {
                 forget(packageName, user)
@@ -97,6 +99,10 @@ class AppRepo private constructor(private val ctx: Context) {
         }
         loading = true
         Thread({
+            if (!watched) {
+                watched = true
+                watch()
+            }
             store.contains("") // reads the saved drawings here, so the first screen does not wait for the file
             val list = try {
                 query()
@@ -458,7 +464,17 @@ class AppRepo private constructor(private val ctx: Context) {
 
     fun info(e: AppEntry) = launcherApps.startAppDetailsActivity(e.component, e.user, null, null)
 
+    /**
+     * The apps' names. Asking an app for its name means opening its file, which for all of them together is most of the
+     * work of a start on a slow phone. So the first list uses the saved names; after any change to an app all are read anew.
+     */
+    private val names = ctx.getSharedPreferences("names", Context.MODE_PRIVATE)
+    private var useSaved = true
+
     private fun query(): List<AppEntry> {
+        val old = names.all
+        val keep = HashMap<String, String>()
+        val language = ctx.resources.configuration.locales.toLanguageTags()
         val roles = roles()
         val must = roles.filterValues { it == "phone" || it == "messages" }.keys.toSet()
         main.post { essential = must }
@@ -469,10 +485,13 @@ class AppRepo private constructor(private val ctx: Context) {
             for (info in launcherApps.getActivityList(null, user)) {
                 val cn = info.componentName
                 if (cn.packageName == ctx.packageName) continue
-                val label = info.label?.toString()?.trim().orEmpty().ifEmpty { cn.packageName }
                 val key = if (user == me) cn.flattenToShortString() else cn.flattenToShortString() + "#" + user.hashCode()
                 // The phone's build is included because built-in apps are updated along with it.
                 val stamp = Integer.toHexString((info.applicationInfo.sourceDir + Build.FINGERPRINT + CONVERTER).hashCode())
+                val mark = Integer.toHexString((stamp + language).hashCode())
+                val label = (if (useSaved) Logic.unpackName(old[key] as? String, mark) else null)
+                    ?: info.label?.toString()?.trim().orEmpty().ifEmpty { cn.packageName }
+                keep[key] = Logic.packName(mark, label)
                 out.add(AppEntry(label, cn, user, Logic.iconKind(label, cn.packageName, roles), key, stamp))
             }
             if (couldRead) try {
@@ -481,6 +500,8 @@ class AppRepo private constructor(private val ctx: Context) {
                 // This profile is locked or switched off just now.
             }
         }
+        useSaved = false
+        if (keep != old) names.edit().clear().apply { for ((key, name) in keep) putString(key, name) }.apply()
         val collator = Collator.getInstance()
         out.sortWith { a, b ->
             // '#' sorts before letters, so apps with number names come first.

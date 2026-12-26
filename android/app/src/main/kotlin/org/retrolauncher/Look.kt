@@ -18,6 +18,9 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.View
 import android.widget.TextView
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.FutureTask
+import kotlin.concurrent.thread
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -193,8 +196,8 @@ class Ui(ctx: Context, prefs: Prefs, colour: String = prefs.colour) {
     private val textScale: Float
     val regular: Typeface
     val bold: Typeface
-    val digits: Typeface
-    val lcdBold: Typeface
+    val digits: Typeface by lazy { face(ctx.assets, DIGITS) }
+    val lcdBold: Typeface by lazy { face(ctx.assets, LCD_BOLD) }
 
     init {
         val dm = ctx.resources.displayMetrics
@@ -205,8 +208,6 @@ class Ui(ctx: Context, prefs: Prefs, colour: String = prefs.colour) {
         val am = ctx.assets
         regular = face(am, font.file)
         bold = if (font.boldFile != null) face(am, font.boldFile) else regular
-        digits = face(am, "dseg7.ttf")
-        lcdBold = face(am, LCD_BOLD)
     }
 
     /** Text size in screen pixels for a design size, including the font's own scale. */
@@ -239,16 +240,31 @@ class Ui(ctx: Context, prefs: Prefs, colour: String = prefs.colour) {
     }
 
     companion object {
-        private val cache = HashMap<String, Typeface>()
+        private const val DIGITS = "dseg7.ttf"
+        private val cache = ConcurrentHashMap<String, FutureTask<Typeface>>()
 
-        private fun face(am: AssetManager, file: String): Typeface =
-            cache.getOrPut(file) {
-                try {
-                    Typeface.Builder(am, "fonts/$file").build() ?: Typeface.MONOSPACE
-                } catch (e: RuntimeException) {
-                    Typeface.MONOSPACE
+        /** Each file is read once. Whoever asks while another thread is still reading it waits for that one. */
+        private fun face(am: AssetManager, file: String): Typeface {
+            val task = cache.getOrPut(file) {
+                FutureTask {
+                    try {
+                        Typeface.Builder(am, "fonts/$file").build() ?: Typeface.MONOSPACE
+                    } catch (e: RuntimeException) {
+                        Typeface.MONOSPACE
+                    }
                 }
             }
+            task.run()
+            return task.get()
+        }
+
+        /** At the start: reads the other fonts beside the main thread, which begins with the regular one. */
+        fun warm(ctx: Context, prefs: Prefs) {
+            val am = ctx.applicationContext.assets
+            for (file in setOfNotNull((FONTS[prefs.font] ?: FONTS.getValue("lcd")).boldFile, LCD_BOLD, DIGITS)) {
+                if (!cache.containsKey(file)) thread(name = "font") { face(am, file) }
+            }
+        }
     }
 }
 
