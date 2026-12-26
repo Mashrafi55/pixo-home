@@ -731,7 +731,7 @@ class LogicTest {
 
     @Test
     fun screenTimeStartsAtMidnight() {
-        val c = Logic.ScreenCount(longArrayOf(1000, 2000, 3000), setOf("home"))
+        val c = Logic.ScreenCount(longArrayOf(1000, 2000, 3000), setOf("a", "b"), 2)
         c.add(900, 1, "a", "x") // open since before the first day
         c.add(1100, 2, "a", "x")
         c.add(1100, 1, "home", "h") // home does not count
@@ -744,6 +744,13 @@ class LogicTest {
         c.add(2500, 1, "b", "y")
         c.end(2600) // still open now
         assertEquals(listOf(200L, 300L), c.ms.toList())
+        val v = Logic.ScreenCount(longArrayOf(0, 1000), setOf("a"), 23)
+        v.add(100, 1, "a", "x")
+        v.add(300, 2, "a", "x") // still to be seen while home slides in
+        v.add(310, 1, "home", "h")
+        v.add(400, 23, "a", "x")
+        v.end(900)
+        assertEquals(300L, v.ms[0])
         val days = mapOf(5L to 10, 6L to 0)
         assertEquals(days, Logic.parseDays(Logic.formatDays(days)))
         for (bad in listOf(null, "", "x", "5", "5:y")) assertEquals(bad, emptyMap<Long, Int>(), Logic.parseDays(bad))

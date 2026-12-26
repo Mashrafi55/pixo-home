@@ -372,7 +372,7 @@ object Blocks {
     }
 
     /**
-     * Counted from the moments apps came to the front and left. Android's own daily totals are no use here: its "days"
+     * Counted from the moments apps came to the front and left the screen. Android's own daily totals are no use here: its "days"
      * start whenever it likes, on some phones in the middle of the morning. Past days are counted once and then kept.
      */
     private fun screenTime(ctx: Context, d: HomeData) {
@@ -388,23 +388,28 @@ object Blocks {
             days[i] = day.timeInMillis
             day.add(Calendar.DAY_OF_YEAR, 1)
         }
-        val known = Logic.parseDays(prefs.text("screenPast"))
+        val known = Logic.parseDays(prefs.text("pastScreen"))
         val first = (0..5).firstOrNull { days[it] !in known } ?: 6
         // A little earlier, for an app that was already open at midnight.
         val events = usm.queryEvents(days[first] - LEAD, now) ?: return
-        val count = Logic.ScreenCount(days, homes(ctx))
+        val count = Logic.ScreenCount(days, counted(ctx), if (Build.VERSION.SDK_INT >= 29) 23 else 2)
         val e = UsageEvents.Event()
         while (events.getNextEvent(e)) count.add(e.timeStamp, e.eventType, e.packageName, e.className)
         count.end(now)
         d.screenDays = IntArray(7) { if (it < first) known.getValue(days[it]) else (count.ms[it] / 60000L).toInt() }
         val past = (0..5).associate { days[it] to d.screenDays[it] }
-        if (past != known) prefs.put("screenPast", Logic.formatDays(past))
+        if (past != known) prefs.put("pastScreen", Logic.formatDays(past))
     }
 
-    /** Looking at a home screen is not using an app. Android's settings also name themselves as one, for emergencies. */
-    private fun homes(ctx: Context): Set<String> =
-        ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
-            .mapTo(HashSet()) { it.activityInfo.packageName } - "com.android.settings" + ctx.packageName
+    /**
+     * As in Digital Wellbeing: apps with an icon, but not the home screens.
+     * Android's settings also name themselves as a home screen, for emergencies.
+     */
+    private fun counted(ctx: Context): Set<String> {
+        fun having(category: String) = ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category), 0)
+            .mapTo(HashSet()) { it.activityInfo.packageName }
+        return having(Intent.CATEGORY_LAUNCHER) - (having(Intent.CATEGORY_HOME) - "com.android.settings") - ctx.packageName
+    }
 }
 
 // ---------------------------------------------------------------- steps

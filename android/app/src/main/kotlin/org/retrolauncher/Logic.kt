@@ -309,21 +309,23 @@ object Logic {
     }
 
     /**
-     * Adds up the time in which an app was in front, for each day between two of the [starts]. Two apps side by side
-     * count once. The numbers of the events are Android's: 1 in front, 2 no longer, 16 screen off, 26 phone off.
+     * Adds up the time in which an app was in front, for each day between two of the [starts]. Only [apps] count. Two apps side by side
+     * count once. The numbers of the events are Android's: 1 in front, 16 screen off, 26 phone off. [gone] is the one that
+     * ends an app's time: 23, off the screen, which gives the same as Digital Wellbeing, or 2, no longer in front, on
+     * Android 9 and older, which do not tell more.
      */
-    class ScreenCount(private val starts: LongArray, private val homes: Set<String>) {
+    class ScreenCount(private val starts: LongArray, private val apps: Set<String>, private val gone: Int) {
         val ms = LongArray(starts.size - 1)
         private val front = HashSet<String>()
         private var since = 0L
 
         fun add(time: Long, event: Int, app: String?, page: String?) {
-            if (event != 1 && event != 2 && event != 16 && event != 26) return
+            if (event != 1 && event != gone && event != 16 && event != 26) return
             end(time)
             val key = "$app/$page"
             when (event) {
-                1 -> if (app !in homes) front.add(key)
-                2 -> front.remove(key)
+                1 -> if (app in apps) front.add(key)
+                gone -> front.remove(key)
                 else -> front.clear()
             }
         }
