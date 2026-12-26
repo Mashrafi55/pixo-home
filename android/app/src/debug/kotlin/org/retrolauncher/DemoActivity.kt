@@ -33,6 +33,8 @@ class DemoActivity : Activity() {
             "sizes" -> SizeCheck(application, intent.getBooleanExtra("fonts", false)).start()
             "wall" -> wall(intent.getIntExtra("which", 1))
             "icons" -> Thread { icons() }.start()
+            "day" -> day()
+            "scenes" -> scenes()
         }
         finish()
     }
@@ -118,6 +120,44 @@ class DemoActivity : Activity() {
                 }
             }
         }
+    }
+
+    /** Fills Screen time and Steps on home with made-up numbers for the pictures: an emulator has no step sensor and no history. */
+    private fun day() {
+        val main = android.os.Handler(mainLooper)
+        main.postDelayed({
+            fun find(v: android.view.View): HomeScreen? =
+                v as? HomeScreen ?: (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
+            val home = android.view.inspector.WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { find(it) } ?: return@postDelayed
+            fun part(name: String) = HomeScreen::class.java.getDeclaredField(name).apply { isAccessible = true }.get(home)!!
+            Blocks.load(this, true, true) { d ->
+                d.usageAllowed = true
+                d.screenDays = intArrayOf(182, 145, 210, 168, 121, 156, 134)
+                HomeScreen::class.java.getDeclaredMethod("showData", HomeData::class.java).apply { isAccessible = true }.invoke(home, d)
+                val tile = part("steps")
+                tile.javaClass.getDeclaredField("extra").apply { isAccessible = true }.set(tile, "4.5 km")
+                tile.javaClass.declaredMethods.first { it.name == "show" }.apply { isAccessible = true }.invoke(tile, "6,482", "", null)
+                (part("progress") as ProgressView).tenths = 6
+            }
+        }, 1500)
+    }
+
+    /** Saves every wallpaper in every colour, as strong as on the lock screen, as small pictures for the README. */
+    private fun scenes() {
+        val prefs = Prefs(this)
+        val was = prefs.colour
+        val dir = java.io.File(filesDir, "scenes")
+        dir.mkdirs()
+        for (colour in PALETTES.keys) {
+            prefs.colour = colour
+            val ui = Ui(this, prefs)
+            for ((name, _) in Scene.ALL) {
+                val b = Scene.bitmap(ui, name, 240, 1f)
+                java.io.File(dir, "$name-$colour.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            }
+        }
+        prefs.colour = was
+        java.io.File(dir, "done").writeText("")
     }
 
     /** Asks the launcher to add a shortcut whose id has awkward characters in it. */

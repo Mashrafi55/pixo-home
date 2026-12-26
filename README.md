@@ -1,74 +1,115 @@
-<p align="center"><img src="screens/show/logo.png" width="96" alt="Pixo Home logo"></p>
+<p align="center"><img src="screens/show/logo.png" width="112" alt="Pixo Home logo"></p>
 
 <h1 align="center">Pixo Home</h1>
 
-<p align="center">A retro launcher for Android: a calm, minimalist home screen that looks like an old green LCD.</p>
+<p align="center">A calm, minimalist home screen for Android, drawn in pixels like an old LCD.<br>Only 0.3 MB. No ads, no account, no tracking.</p>
 
-<table>
-<tr>
-<td align="center"><img src="screens/show/green-hills.png" width="200" alt="Green, Hills, Blocks clock"><br>Green, Hills, Blocks clock</td>
-<td align="center"><img src="screens/show/pink-sea.png" width="200" alt="Pink, Sea, LCD clock"><br>Pink, Sea, LCD clock</td>
-<td align="center"><img src="screens/show/night-city.png" width="200" alt="Night, City, Dots clock"><br>Night, City, Dots clock</td>
-<td align="center"><img src="screens/show/cream-village.png" width="200" alt="Cream, Village, Flip clock"><br>Cream, Village, Flip clock</td>
-</tr>
-<tr>
-<td align="center"><img src="screens/show/paper-mountains.png" width="200" alt="Paper, Mountains, Hands clock"><br>Paper, Mountains, Hands clock</td>
-<td align="center"><img src="screens/show/night-planet.png" width="200" alt="Night, Planet, Calendar layout"><br>Night, Planet, Calendar layout</td>
-<td align="center"><img src="screens/show/green-forest.png" width="200" alt="Green, Forest, List layout"><br>Green, Forest, List layout</td>
-<td align="center"><img src="screens/show/pink-rain.png" width="200" alt="Pink, Rain, Calendar layout"><br>Pink, Rain, Calendar layout</td>
-</tr>
-</table>
+<p align="center"><b><a href="https://github.com/Mashrafi55/pixo-home/releases">Download</a></b> · <a href="#install">How to install</a> · Android 8 and newer</p>
 
-Six colours, five clocks, four fonts, three layouts and eleven pixel wallpapers, in any mix:
+<p align="center">
+<img src="screens/show/look-1.png" width="400" alt="Navy with the Lily wallpaper; Green with the Hills wallpaper">
+<img src="screens/show/look-2.png" width="400" alt="Pink with the Sea wallpaper; Night with the City wallpaper">
+</p>
 
-<table>
-<tr>
-<td align="center"><img src="screens/show/choose-apps.png" width="200" alt="All apps"><br>All apps</td>
-<td align="center"><img src="screens/show/choose-clock.png" width="200" alt="Five clocks"><br>Five clocks</td>
-<td align="center"><img src="screens/show/choose-icons.png" width="200" alt="Four icon styles"><br>Four icon styles</td>
-<td align="center"><img src="screens/show/choose-wall.png" width="200" alt="Pixel wallpapers"><br>Pixel wallpapers</td>
-</tr>
-</table>
+## A cat lives on your home screen
 
-Make it yours:
+It sleeps, yawns, watches a butterfly, plays with yarn and hides in a box as your steps go up. Pick one animation, all of them, or a little story that joins them.
 
-<table>
-<tr>
-<td align="center"><img src="screens/show/move-apps.gif" width="240" alt="An app is held and dragged to another place"><br>Hold an app and drag it</td>
-<td align="center"><img src="screens/show/edit-home.gif" width="240" alt="A block is held and dragged up in Edit home"><br>Move, add and remove blocks</td>
-<td align="center"><img src="screens/show/flip-clock.gif" width="240" alt="The flip clock turns to the next minute"><br>The flip clock turns every minute</td>
-</tr>
-</table>
+<p align="center">
+<img src="screens/show/cat-story.gif" width="260" alt="The cat plays its little story">
+<img src="screens/show/cat-walk.gif" width="260" alt="The cat walks">
+<img src="screens/show/cat-tap.gif" width="260" alt="The cat is tapped and shows hearts">
+</p>
 
-## Features
+## Make it yours
 
-- Big clock, animated pixel weather, pixel icons made from your own apps
-- Tap the weather for your phone's own weather app; hold it to change the place
-- A small pixel cat: it yawns, watches a butterfly, plays with yarn and hides in a box as your steps go up, and walks while you walk. Tap it to make it happy, hold and drag it anywhere on home, and pick one animation, all, or a little story that joins them, or switch it off, in **Setup > Animations > Cat**. It stays without steps too
-- Steps from Android's Health Connect, which counts all day by itself (Android 14 and newer, if you allow it), or from the phone's step sensor
-- The distance you walked, small beside the steps: an estimate at 70 cm a step; switch it off in **Setup > Distance walked**
-- One wallpaper everywhere: while Pixo Home is your default launcher, the phone's own wallpaper looks like home. Choose another launcher and the factory wallpaper comes back within about 15 minutes, or your own photo if you picked it in **Setup > Wallpaper**. Android lets no app save the wallpaper you had, so keep a copy of it
-- **Pause app**: hold an app to pause it. It turns faint and does not open from Pixo Home until you unpause it; the full version also keeps its notifications off home. Links in other apps can still open it
-- Every small animation has its own switch in **Setup > Animations**
-- Tap the small gear in the corner to open **Setup** (you can hide the gear; Setup is also in **All apps**), and the clock to change its style
-- Hold an app on home and drag it to move it; the blocks move the same way: the small ones (Screen time, Steps, Next event, Holiday, Focus) swap places, all others go up or down. Or use **Setup > Edit home**
-- One search bar for apps and the web
-- Optional blocks: music and notifications (full version), events, holidays, screen time, steps, tasks, month
+Six colours, five clocks, four fonts, three layouts and four icon styles, in any mix. The pixel icons are made from your own apps.
+
+<p align="center">
+<img src="screens/show/colours-1.png" width="400" alt="The same home in Navy, Pink and Green">
+<img src="screens/show/colours-2.png" width="400" alt="The same home in Cream, Night and Paper">
+</p>
+
+<p align="center">
+<img src="screens/show/layouts.png" width="400" alt="Three layouts: Dashboard, List and Calendar">
+<img src="screens/show/choices.png" width="400" alt="The pages for clocks, icon styles and Setup">
+</p>
+
+<p align="center">
+<img src="screens/show/fonts-1.png" width="400" alt="The LCD and Pixel fonts">
+<img src="screens/show/fonts-2.png" width="400" alt="The Dot and Type fonts">
+</p>
+
+## Wallpapers
+
+<p align="center">
+<img src="screens/show/walls-1.png" width="400" alt="Lily, Hills, Sea">
+<img src="screens/show/walls-2.png" width="400" alt="City, Village, Mountains">
+<img src="screens/show/walls-3.png" width="400" alt="Planet, Forest, Rain">
+<img src="screens/show/walls-4.png" width="400" alt="Night, Blocks, Lily">
+</p>
+
+While Pixo Home is your default launcher, the whole phone matches, the lock screen too if you like. Choose another launcher and the factory wallpaper comes back within about 15 minutes, or your own photo if you picked it in **Setup > Wallpaper**. Android lets no app save the wallpaper you had, so keep a copy of it.
+
+<p align="center">
+<img src="screens/show/everywhere.png" width="400" alt="The lily on home and on the lock screen">
+</p>
+
+## Move everything
+
+Hold it and drag it: apps, blocks and the cat. Or use **Setup > Edit home** to add and remove blocks.
+
+<p align="center">
+<img src="screens/show/move-apps.gif" width="260" alt="An app is dragged to another place">
+<img src="screens/show/move-blocks.gif" width="260" alt="Two blocks swap places">
+<img src="screens/show/cat-drag.gif" width="260" alt="The cat is dragged to another place">
+</p>
+
+## Everything you need in a day
+
+- **Weather** with small pixel animations. Tap it for your phone's weather app, hold it to change the place
+- **Steps** counted all day, and the distance you walked. From Android's Health Connect or the phone's step sensor
+- **Screen time**, next event, holidays, a month calendar and a small task list
+- **One search bar** for apps and the web
 - Websites and other shortcuts from "Add to Home screen"
-- Under 1 MB, no ads, no account, no tracking
-- Android 8 and newer
+
+<p align="center">
+<img src="screens/show/day-1.png" width="400" alt="Home with screen time and steps; the Calendar layout">
+<img src="screens/show/day-2.png" width="400" alt="Home with tasks; the list of all apps">
+</p>
+
+## Less distraction
+
+- **Pause an app:** hold it and tap Pause app. It turns faint and does not open from Pixo Home until you unpause it. Links in other apps can still open it
+- **Focus:** the apps you pick ask for a short code before they open
+
+<p align="center">
+<img src="screens/show/calm.png" width="400" alt="A paused app; an app that asks for a code">
+</p>
+
+## Only in the full version
+
+Music buttons, notifications on home, the number of new messages on each icon, and a double tap that locks the phone.
+
+<p align="center">
+<img src="screens/show/full.png" width="400" alt="Home with music and notifications; numbers on app icons">
+</p>
+
+## Small and light
+
+The animations take turns, and all of them stop when home is not on the screen. Each one has its own switch in **Setup > Animations**. The small gear in the corner opens **Setup**; you can hide it, Setup is also in **All apps**.
 
 ## Install
 
-This is an early **test version**. It was tested on a Pixel 7, a Redmi 15 and emulators, not yet on real phones of other brands.
+This is an early **test version**, tried on a Pixel 7 and emulators, and an earlier version on a Redmi 15.
 
 1. Download **Pixo-Home-Light** (an APK, the Android app file) from [Releases](https://github.com/Mashrafi55/pixo-home/releases) and open it. Android asks once to allow installing from there. If Play Protect says it has not seen the app before, let it scan the app, then install.
 2. Press the Home button and choose **Pixo Home**.
 
 | | Light | Full |
 |---|---|---|
-| Clock, weather, wallpapers, icons, search, calendar, steps, tasks, focus | Yes | Yes |
-| Notifications, icon numbers, music buttons | No | Yes |
+| Everything else on this page | Yes | Yes |
+| Notifications, icon numbers, music | No | Yes |
 | Double tap to lock | No | Yes |
 
 **Why two?** On some phones Google Play Protect blocks every app from a browser that can ask for notification access or accessibility ("App blocked to protect your device"). The light version has neither. You can install one over the other at any time and keep your set-up.
@@ -90,7 +131,7 @@ Every phone maker draws its network icons in its own way. In **Setup > Top bar**
 - **Pixo**: always Pixo's bar
 - **Phone**: always the phone's own bar
 
-Compared side by side with the real bar on a Pixel 7 (Android 17) and plain Android 16. Android 8 was tested with its own bar. Other brands have not been tried on a real phone yet; screenshots of both bars are very welcome.
+Compared side by side with the real bar on a Pixel 7 (Android 17) and plain Android 16. Screenshots of both bars from other brands are very welcome.
 
 ## Privacy and permissions
 
