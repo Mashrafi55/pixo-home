@@ -97,6 +97,11 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("matchWall", true)
         set(v) = sp.edit().putBoolean("matchWall", v).apply()
 
+    /** The small gear on home that opens Setup. Without it, Setup is in All apps. */
+    var showGear: Boolean
+        get() = sp.getBoolean("showGear", true)
+        set(v) = sp.edit().putBoolean("showGear", v).apply()
+
     /** The distance beside the steps. */
     var showKm: Boolean
         get() = sp.getBoolean("showKm", true)

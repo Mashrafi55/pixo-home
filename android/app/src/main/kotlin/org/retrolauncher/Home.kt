@@ -192,7 +192,8 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         addView(pet.view, LayoutParams(0, 0)) // takes no room; it is laid out by itself, above everything
 
         // Setup is one tap away, small and out of the way in the corner.
-        gear.addView(IconView(act, ui, 20f).apply {
+        gear.visibility = if (act.prefs.showGear) VISIBLE else GONE
+        gear.addView(IconView(act, ui, 15f).apply {
             set("gear", "")
             tint(ui.pal.mid, ui.pal.ground)
         }, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))

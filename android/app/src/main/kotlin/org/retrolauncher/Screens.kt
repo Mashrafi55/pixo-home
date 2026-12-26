@@ -22,6 +22,7 @@ import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.Space
 import android.widget.TextView
+import android.widget.Toast
 
 private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -423,6 +424,13 @@ class SetupScreen(act: HomeActivity) : Screen(act) {
                 distance.text = s(if (act.prefs.showKm) R.string.on else R.string.off)
                 act.homeChanged()
             }
+        }
+        lateinit var gear: TextView
+        gear = setting(s(R.string.gear), s(if (act.prefs.showGear) R.string.on else R.string.off)) {
+            act.prefs.showGear = !act.prefs.showGear
+            gear.text = s(if (act.prefs.showGear) R.string.on else R.string.off)
+            if (!act.prefs.showGear) Toast.makeText(act, R.string.gear_off, Toast.LENGTH_LONG).show()
+            act.homeChanged()
         }
         setting(s(R.string.edit_home), s(R.string.edit_home_what)) { act.open(EditHomeScreen(act)) { SetupScreen(act) } }
         val open = Logic.parseTasks(act.prefs.text("tasks")).count { !it.done }

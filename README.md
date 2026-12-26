@@ -50,7 +50,7 @@ Make it yours:
 - One wallpaper everywhere: while Pixo Home is your default launcher, the phone's own wallpaper looks like home. Choose another launcher and the factory wallpaper comes back within about 15 minutes, or your own photo if you picked it in **Setup > Wallpaper**. Android lets no app save the wallpaper you had, so keep a copy of it
 - **Pause app**: hold an app to pause it. It turns faint and does not open from Pixo Home until you unpause it; the full version also keeps its notifications off home. Links in other apps can still open it
 - Every small animation has its own switch in **Setup > Animations**
-- Tap the small gear in the corner to open **Setup**, and the clock to change its style
+- Tap the small gear in the corner to open **Setup** (you can hide the gear; Setup is also in **All apps**), and the clock to change its style
 - Hold an app on home and drag it to move it; the blocks move the same way: the small ones (Screen time, Steps, Next event, Holiday, Focus) swap places, all others go up or down. Or use **Setup > Edit home**
 - One search bar for apps and the web
 - Optional blocks: music and notifications (full version), events, holidays, screen time, steps, tasks, month

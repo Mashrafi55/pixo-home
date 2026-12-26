@@ -33,6 +33,8 @@
     <string name="cat_moves_what">Off: it changes, but stands still</string>
     <string name="cat_all">All</string>
     <string name="cat_all_what">Follows your steps and walks</string>
+    <string name="gear">Gear on home</string>
+    <string name="gear_off">Setup is still in All apps, at the top</string>
     <string name="cat_story">Little story</string>
     <string name="cat_story_what">Everything joined, on repeat</string>
     <string name="cat_sleep">Asleep</string>

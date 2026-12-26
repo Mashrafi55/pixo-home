@@ -54,7 +54,7 @@ object Icons {
         "prev" to "............|............|..##.....##.|..##...####.|..##.######.|..#########.|..#########.|..##.######.|..##...####.|..##.....##.|............|............",
         "close" to "............|............|..##....##..|...##..##...|....####....|.....##.....|....####....|...##..##...|..##....##..|............|............|............",
         "grip" to "............|............|.##########.|.##########.|............|.##########.|.##########.|............|.##########.|.##########.|............|............",
-        "gear" to ".....##.....|.##.####.##.|.##########.|..########..|.####..####.|####....####|####....####|.####..####.|..########..|.##########.|.##.####.##.|.....##.....",
+        "gear" to ".....###.....|.##..###..##.|.###########.|..#########..|..###...###..|####.....####|####.....####|####.....####|..###...###..|..#########..|.###########.|.##..###..##.|.....###.....",
         "plus" to "............|............|.....##.....|.....##.....|.....##.....|..########..|..########..|.....##.....|.....##.....|.....##.....|............|............",
         "search" to "...####....|..#....#...|.#......#..|.#......#..|.#......#..|.#......#..|..#....#...|...####.#..|.........#.|..........#|.........##",
         "cup1" to "...+..+.....|....#..#....|....#..#....|...#..#.....|............|.########...|.##########.|.########..#|.########..#|.##########.|.########...|..######....",
@@ -100,6 +100,11 @@ object Icons {
 /** One pixel icon, or a letter tile when the app has no hand-drawn icon. Every pixel lands on whole screen pixels. */
 @SuppressLint("ViewConstructor")
 class IconView(ctx: Context, private val ui: Ui, private var size: Float) : View(ctx) {
+    private companion object {
+        /** Drawings up to this wide get whole screen pixels for each of theirs; the gear is 13 wide, so that it has a middle. */
+        const val FULL = 13
+    }
+
     private var rows: Array<String>? = null
     private var letter = ""
     private var cell = 1
@@ -222,7 +227,7 @@ class IconView(ctx: Context, private val ui: Ui, private var size: Float) : View
         val was = edge(cols) to edge(lines)
         cols = rows?.get(0)?.length ?: 12
         lines = rows?.size ?: 12
-        cell = (size * ui.s / minOf(cols, 12)).roundToInt().coerceAtLeast(1)
+        cell = (size * ui.s / if (cols <= FULL) cols else 12).roundToInt().coerceAtLeast(1)
         span = cell * 12
         letterPaint.textSize = cell * cols * .66f
         // Another picture of the same size needs no new layout.
@@ -234,7 +239,7 @@ class IconView(ctx: Context, private val ui: Ui, private var size: Float) : View
     fun resize(to: Float) {
         if (to == size) return
         size = to
-        cell = (size * ui.s / minOf(cols, 12)).roundToInt().coerceAtLeast(1)
+        cell = (size * ui.s / if (cols <= FULL) cols else 12).roundToInt().coerceAtLeast(1)
         span = cell * 12
         invalidate()
     }
@@ -262,7 +267,7 @@ class IconView(ctx: Context, private val ui: Ui, private var size: Float) : View
     private fun solidTone(ink: Int, ground: Int): Char = if (Color.luminance(ink) > Color.luminance(ground)) 'b' else 'd'
 
     /** Where grid line [i] falls. Finer grids than the hand-drawn 12 are fitted into the same square. */
-    private fun edge(i: Int): Int = if (cols <= 12) i * cell else Math.round(i * span / cols.toFloat())
+    private fun edge(i: Int): Int = if (cols <= FULL) i * cell else Math.round(i * span / cols.toFloat())
 
     /** Always as big as its picture, except where it is told to take no room at all, see [Pet]. */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
