@@ -11,6 +11,7 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -98,6 +99,20 @@ abstract class Screen(protected val act: HomeActivity) : LinearLayout(act) {
         addView(content, LayoutParams(MATCH, WRAP))
     }
 
+    /** The phone's own search app if it has one, else Google in the browser. */
+    protected fun web(q: String) {
+        act.startFirst(listOf(
+            Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q),
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q))),
+        ))
+    }
+
+    /** The arrow on the keyboard. A real Enter key tells of itself twice, when pressed and when let go; only the first counts. */
+    protected fun EditText.onGo(go: () -> Unit) = setOnEditorActionListener { _, _, key ->
+        if (key?.action != KeyEvent.ACTION_UP) go()
+        true
+    }
+
     protected fun input(hint: String, onChange: (String) -> Unit): EditText = EditText(act).apply {
         background = null
         setPadding(0, 0, 0, 0)
@@ -111,7 +126,8 @@ abstract class Screen(protected val act: HomeActivity) : LinearLayout(act) {
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         minHeight = ui.px(46f) // the whole line can be tapped, not only the letters; after the input type, which resets it
         gravity = Gravity.CENTER_VERTICAL
-        imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        // Not "do not learn from this": keyboards then switch off their microphone too.
+        imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -120,7 +136,7 @@ abstract class Screen(protected val act: HomeActivity) : LinearLayout(act) {
     }
 }
 
-/** Every app, A to Z, with a filter line and a letter strip. */
+/** Every app, A to Z, with the search line and a letter strip. With [pick] it is only for choosing an app. */
 @SuppressLint("ViewConstructor")
 class AllAppsScreen(act: HomeActivity, private val pick: ((AppEntry) -> Unit)? = null) : Screen(act) {
     private var shown: List<AppEntry> = emptyList()
@@ -128,8 +144,18 @@ class AllAppsScreen(act: HomeActivity, private val pick: ((AppEntry) -> Unit)? =
     private val icons = act.prefs.listIcons
     private val list = ListView(act)
     private val strip = LetterStrip(act, ui)
-    private val edit = input(act.getString(R.string.filter)) {
-        query = it
+    /** Under the apps while something is typed: the same words on the web. */
+    private val webRule = rule(act, ui.pal.line).apply { visibility = GONE }
+    private val webWords = ui.label(act, 30f)
+    private val webLine = row(56f).apply {
+        addView(webWords, lp(0, WRAP, 1f))
+        addView(ui.label(act, 22f, act.getString(R.string.web), ui.pal.mid), lp(WRAP, WRAP, left = 10f))
+        visibility = GONE
+        ui.pressable(this)
+        setOnClickListener { web(query) }
+    }
+    private val edit = input(act.getString(if (pick == null) R.string.find_app else R.string.filter)) {
+        query = it.trim()
         refresh()
     }
 
@@ -183,7 +209,14 @@ class AllAppsScreen(act: HomeActivity, private val pick: ((AppEntry) -> Unit)? =
         list.isVerticalScrollBarEnabled = false
         list.selector = android.graphics.drawable.ColorDrawable(ui.pal.ghost)
         list.cacheColorHint = 0
+        // In a box of its own, because a list keeps the room of a hidden last line.
+        if (pick == null) list.addFooterView(LinearLayout(act).apply {
+            orientation = VERTICAL
+            addView(webRule, lp(MATCH, ui.px(1f), top = 6f))
+            addView(webLine, LayoutParams(MATCH, WRAP))
+        }, null, false)
         list.adapter = adapter
+        if (pick == null) edit.onGo { if (query.isNotEmpty()) shown.firstOrNull()?.let { act.launch(it) } ?: web(query) }
         list.setOnItemClickListener { _, _, position, _ -> if (pick == null) act.launch(shown[position]) else pick.invoke(shown[position]) }
         list.setOnItemLongClickListener { _, _, position, _ ->
             if (pick == null) act.menu(shown[position])
@@ -221,6 +254,10 @@ class AllAppsScreen(act: HomeActivity, private val pick: ((AppEntry) -> Unit)? =
         shown = Logic.search(act.repo.apps, query) { it.label }
         strip.have = shown.mapTo(HashSet()) { it.section }
         strip.filtering = query.isNotEmpty()
+        webLine.visibility = if (query.isEmpty()) GONE else VISIBLE
+        webRule.visibility = if (query.isEmpty() || shown.isEmpty()) GONE else VISIBLE
+        webWords.text = query
+        webLine.contentDescription = act.getString(R.string.web_search, query)
         adapter.notifyDataSetChanged()
     }
 }
@@ -259,23 +296,11 @@ class SearchScreen(act: HomeActivity) : Screen(act) {
         }
         scroll.addView(results, LayoutParams(MATCH, WRAP))
         addView(scroll, lp(MATCH, 0, 1f, top = 18f))
-        edit.setOnEditorActionListener { _, _, _ ->
-            val app = found.firstOrNull()
-            if (app != null) act.launch(app) else if (query.isNotEmpty()) web()
-            true
-        }
+        edit.onGo { if (query.isNotEmpty()) found.firstOrNull()?.let { act.launch(it) } ?: web(query) }
         refresh()
     }
 
     override fun onApps() = refresh()
-
-    /** The phone's own search app if it has one, else Google in the browser. */
-    private fun web(q: String = query) {
-        act.startFirst(listOf(
-            Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q),
-            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q))),
-        ))
-    }
 
     private fun refresh() {
         results.removeAllViews()
@@ -334,7 +359,7 @@ class SearchScreen(act: HomeActivity) : Screen(act) {
             r.isFocusable = true
         } else ui.pressable(r)
         r.contentDescription = act.getString(R.string.web_search, query)
-        r.setOnClickListener { web() }
+        r.setOnClickListener { web(query) }
         results.addView(r, lp(MATCH, WRAP, top = if (first) 10f else 4f))
         if (!first) results.addView(rule(act, ui.pal.line), LayoutParams(MATCH, ui.px(1f)))
         // Fewer suggestions when apps match, so they stay above the keyboard.

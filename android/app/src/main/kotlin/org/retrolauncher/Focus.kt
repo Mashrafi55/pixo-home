@@ -7,6 +7,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
+import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
@@ -123,6 +124,7 @@ class PausedScreen(act: HomeActivity, private val e: AppEntry) : Screen(act) {
             shown.setPadding(0, ui.px(12f), 0, ui.px(12f))
             col.addView(shown, lp(MATCH, WRAP, top = 10f))
             edit.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            edit.imeOptions = edit.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             edit.typeface = ui.regular // changing the input type resets it
             edit.setOnEditorActionListener { _, _, _ -> true } // checked by itself once complete
             col.addView(edit, lp(MATCH, ui.px(52f), top = 14f))
