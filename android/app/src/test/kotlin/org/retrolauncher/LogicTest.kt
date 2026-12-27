@@ -771,6 +771,11 @@ class LogicTest {
         s.add(2100, 23, "s", "sub") // it crashed
         s.end(9000)
         assertEquals(950L, s.ms[0])
+        // The same page was covered for a moment and came back; much later it leaves, and Android left the pause out.
+        val r = Logic.ScreenCount(longArrayOf(0, 1_000_000), setOf("c"), 23)
+        for ((t, e) in listOf(1000 to 1, 60_000 to 2, 67_000 to 1, 117_000 to 23)) r.add(t.toLong(), e, "c", "tab")
+        r.end(500_000)
+        assertEquals(116_000L, r.ms[0])
         val days = mapOf(5L to 10, 6L to 0)
         assertEquals(days, Logic.parseDays(Logic.formatDays(days)))
         for (bad in listOf(null, "", "x", "5", "5:y")) assertEquals(bad, emptyMap<Long, Int>(), Logic.parseDays(bad))

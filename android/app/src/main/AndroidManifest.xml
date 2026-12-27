@@ -34,7 +34,7 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
-        <!-- The other home screens, which are left out of the screen time. -->
+        <!-- The other home screens, to know which one is the chosen home app. -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />

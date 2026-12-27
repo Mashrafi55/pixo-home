@@ -388,7 +388,7 @@ object Blocks {
             days[i] = day.timeInMillis
             day.add(Calendar.DAY_OF_YEAR, 1)
         }
-        val known = Logic.parseDays(prefs.text("pastScreen"))
+        val known = Logic.parseDays(prefs.text("pastScreenTime"))
         val first = (0..5).firstOrNull { days[it] !in known } ?: 6
         // A little earlier, for an app that was already open at midnight.
         val events = usm.queryEvents(days[first] - LEAD, now) ?: return
@@ -398,18 +398,16 @@ object Blocks {
         count.end(now)
         d.screenDays = IntArray(7) { if (it < first) known.getValue(days[it]) else (count.ms[it] / 60000L).toInt() }
         val past = (0..5).associate { days[it] to d.screenDays[it] }
-        if (past != known) prefs.put("pastScreen", Logic.formatDays(past))
+        if (past != known) prefs.put("pastScreenTime", Logic.formatDays(past))
     }
 
     /**
-     * As in Digital Wellbeing: apps with an icon, but not the home screens.
-     * Android's settings also name themselves as a home screen, for emergencies.
+     * As in Digital Wellbeing: apps with an icon, but not the home app in use, which is this one. A maker's own launcher
+     * with an icon counts, as it does there.
      */
-    private fun counted(ctx: Context): Set<String> {
-        fun having(category: String) = ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category), 0)
-            .mapTo(HashSet()) { it.activityInfo.packageName }
-        return having(Intent.CATEGORY_LAUNCHER) - (having(Intent.CATEGORY_HOME) - "com.android.settings") - ctx.packageName
-    }
+    private fun counted(ctx: Context): Set<String> =
+        ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .mapTo(HashSet()) { it.activityInfo.packageName } - ctx.packageName
 }
 
 // ---------------------------------------------------------------- steps

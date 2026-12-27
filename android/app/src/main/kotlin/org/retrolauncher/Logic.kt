@@ -314,7 +314,7 @@ object Logic {
      * ends an app's time: 23, off the screen, which gives the same as Digital Wellbeing, or 2, no longer in front, on
      * Android 9 and older, which do not tell more. Two pages of one kind, such as those of Android's settings, look the same
      * here: the old one leaves the screen just after the new one opened. A page is always paused (2) before it leaves, so
-     * a leave without a pause is the older one's, if there was one; if not, the app has crashed.
+     * a leave without a pause is the older one's, if it comes soon after; if not, the app has crashed or Android left the pause out.
      */
     class ScreenCount(private val starts: LongArray, private val apps: Set<String>, private val gone: Int) {
         val ms = LongArray(starts.size - 1)
@@ -322,6 +322,7 @@ object Logic {
         private val active = HashSet<String>()
         /** How many older pages of the same kind may still leave. */
         private val older = HashMap<String, Int>()
+        private val opened = HashMap<String, Long>()
         private var since = 0L
 
         fun add(time: Long, event: Int, app: String?, page: String?) {
@@ -329,7 +330,7 @@ object Logic {
             val key = "$app/$page"
             if (event == 2) active.remove(key)
             if (event == 2 && gone != 2) return
-            val left = older[key] ?: 0
+            val left = if (time - (opened[key] ?: 0L) < LEAVES) older[key] ?: 0 else 0
             if (event == gone && key in active && left > 0) {
                 older[key] = left - 1
                 return
@@ -338,6 +339,7 @@ object Logic {
             when (event) {
                 1 -> if (app in apps) {
                     if (!front.add(key)) older[key] = left + 1
+                    opened[key] = time
                     active.add(key)
                 }
                 gone -> {
@@ -359,6 +361,9 @@ object Logic {
             since = time
         }
     }
+
+    /** An older page has left by then: Android waits ten seconds at most. */
+    private const val LEAVES = 11_000L
 
     /** Minutes for each day, by the time the day began. */
     fun parseDays(saved: String?): Map<Long, Int> = saved.orEmpty().split(',').mapNotNull {
