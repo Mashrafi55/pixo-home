@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.graphics.Paint
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Space
@@ -127,7 +128,11 @@ class EditHomeScreen(act: HomeActivity) : Screen(act) {
 @SuppressLint("ViewConstructor")
 class EditAppsScreen(act: HomeActivity) : Screen(act) {
     private val slots = HomeScreen.MAX_FAVOURITES
-    private val cellHeight = ui.px(92f)
+    private val holder = FrameLayout(act)
+    private var cellHeight = ui.px(92f)
+
+    /** Three rows, and more when they are full: always a place to add one, until home is full. */
+    private val rows get() = (keys.size / 4 + 1).coerceIn(3, slots / 4)
     private var keys: List<String> = act.prefs.favourites.orEmpty().filter { act.repo.byKey(it) != null }.take(slots)
     private var selected = -1
     private var downAt = -1
@@ -161,8 +166,9 @@ class EditAppsScreen(act: HomeActivity) : Screen(act) {
     init {
         addView(header(act, ui, R.string.arrange_apps), LayoutParams(MATCH, WRAP))
         addView(note(act, ui, R.string.arrange_note), lp(MATCH, WRAP, top = 8f))
-        addView(grid, lp(MATCH, WRAP, top = 20f))
-        addView(Space(act), LayoutParams(MATCH, 0, 1f))
+        holder.addView(grid, FrameLayout.LayoutParams(MATCH, WRAP))
+        addView(holder, LayoutParams(MATCH, 0, 1f).apply { topMargin = ui.px(20f) })
+        holder.addOnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom -> if (bottom - top != oldBottom - oldTop) v.post { rebuild() } }
         val info = row(0f)
         info.addView(status, lp(0, WRAP, 1f))
         info.addView(used, lp(WRAP, WRAP, left = 12f))
@@ -182,7 +188,7 @@ class EditAppsScreen(act: HomeActivity) : Screen(act) {
 
     private fun cellAt(x: Float, y: Float): Int {
         val col = (x / (grid.width / 4f)).toInt().coerceIn(0, 3)
-        val line = (y / cellHeight).toInt().coerceIn(0, slots / 4 - 1)
+        val line = (y / cellHeight).toInt().coerceIn(0, rows - 1)
         return line * 4 + col
     }
 
@@ -199,7 +205,7 @@ class EditAppsScreen(act: HomeActivity) : Screen(act) {
     private fun pickNew() {
         act.open(AllAppsScreen(act) { e ->
             val list = act.prefs.favourites.orEmpty()
-            if (e.key !in list && list.size < slots) {
+            if (e.key !in list && !act.homeFull()) {
                 act.prefs.favourites = list + e.key
                 act.homeChanged()
             }
@@ -210,7 +216,10 @@ class EditAppsScreen(act: HomeActivity) : Screen(act) {
     private fun rebuild() {
         grid.removeAllViews()
         val pad = ui.px(3f)
-        for (start in 0 until slots step 4) {
+        // Many rows on a small screen are lower, with smaller icons, so that all of them can be seen while dragging.
+        cellHeight = ui.px(92f).let { if (holder.height > 0) minOf(it, holder.height / rows) else it }
+        val size = (cellHeight / ui.px(1f).toFloat() - 40f).coerceIn(16f, 48f)
+        for (start in 0 until rows * 4 step 4) {
             val line = LinearLayout(act)
             for (i in start until start + 4) {
                 val e = keys.getOrNull(i)?.let { act.repo.byKey(it) }
@@ -225,14 +234,14 @@ class EditAppsScreen(act: HomeActivity) : Screen(act) {
                 }
                 if (e == null) {
                     frame.background = dashed(ui.pal.mid)
-                    frame.addView(IconView(act, ui, 36f).apply {
+                    frame.addView(IconView(act, ui, minOf(36f, size)).apply {
                         set("plus", "")
                         tint(ui.pal.mid, ui.pal.ground)
                     })
                     frame.contentDescription = act.getString(R.string.add_app)
                 } else {
                     if (on) frame.setBackgroundColor(ui.pal.ink) else frame.background = dashed(ui.pal.mid)
-                    frame.addView(IconView(act, ui, 48f).apply {
+                    frame.addView(IconView(act, ui, size).apply {
                         show(act.repo, e)
                         if (on) tint(ui.pal.ground, ui.pal.ink)
                     })

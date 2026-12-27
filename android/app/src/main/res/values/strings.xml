@@ -265,6 +265,7 @@
     <string name="done">Done</string>
     <string name="arrange_apps">Arrange apps</string>
     <string name="arrange_apps_what">Move, add, remove</string>
+    <string name="home_full">Home is full: %1$d apps. Remove one first.</string>
     <string name="arrange_note">Drag an app to move it. Tap an empty place to add one.</string>
     <string name="add_app">Add an app</string>
     <string name="selected">%s is selected</string>

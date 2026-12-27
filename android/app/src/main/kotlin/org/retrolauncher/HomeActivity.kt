@@ -597,9 +597,19 @@ class HomeActivity : Activity() {
         return false
     }
 
+    /** Whether home has all the apps it can show; says so if it does. */
+    fun homeFull(): Boolean {
+        val full = prefs.favourites.orEmpty().count { repo.byKey(it) != null } >= HomeScreen.MAX_FAVOURITES
+        if (full) Toast.makeText(this, getString(R.string.home_full, HomeScreen.MAX_FAVOURITES), Toast.LENGTH_SHORT).show()
+        return full
+    }
+
     fun toggleFavourite(e: AppEntry) {
         val list = prefs.favourites.orEmpty().toMutableList()
-        if (!list.remove(e.key)) list.add(e.key)
+        if (!list.remove(e.key)) {
+            if (homeFull()) return
+            list.add(e.key)
+        }
         prefs.favourites = list
         home.onApps()
     }

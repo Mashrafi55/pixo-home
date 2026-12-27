@@ -116,6 +116,12 @@ class SizeCheck(private val app: Application, private val fonts: Boolean) : Appl
     private val low = HashSet<String>()
     private val short = java.util.TreeSet<String>()
 
+    /** Where the lowest icon or name in [row] ends; the room under it may go below the fold. */
+    private fun drawnTo(apps: LinearLayout, row: View): Int {
+        if (row is TextView || row is IconView) return Rect(0, 0, row.width, row.height).also { apps.offsetDescendantRectToMyCoords(row, it) }.bottom
+        return (row as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).maxOfOrNull { drawnTo(apps, g.getChildAt(it)) } } ?: 0
+    }
+
     private fun look(a: HomeActivity, home: HomeScreen, count: Int) {
         looked++
         val m = mixes[at]
@@ -129,8 +135,8 @@ class SizeCheck(private val app: Application, private val fonts: Boolean) : Appl
 
         // The rows of apps: how many are on the first page, and whether one is cut.
         val rows = (0 until apps.childCount).map { apps.top + apps.getChildAt(it).top to apps.top + apps.getChildAt(it).bottom }
-        val whole = rows.count { it.second <= page + 2 }
-        for ((i, r) in rows.withIndex()) if (apps.getChildAt(i).visibility == View.VISIBLE && r.first < page - 2 && r.second > page + 2) bad("an app row is cut", "$where (${r.first}-${r.second} of $page)")
+        val whole = (0 until apps.childCount).count { apps.top + drawnTo(apps, apps.getChildAt(it)) <= page + 2 }
+        for ((i, r) in rows.withIndex()) if (apps.getChildAt(i).visibility == View.VISIBLE && r.first < page - 2 && apps.top + drawnTo(apps, apps.getChildAt(i)) > page + 2) bad("an app row is cut", "$where (${r.first}-${r.second} of $page)")
         for (i in 1 until rows.size) if (rows[i].first != rows[i - 1].second) bad("app rows not evenly spaced", "$where (row ${i + 1}: ${rows[i].first - rows[i - 1].second} px)")
         if (count == 0) onPage = whole
         if (onPage > 0 && whole == 0 && rows.isNotEmpty()) {

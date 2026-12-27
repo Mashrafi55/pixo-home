@@ -466,9 +466,37 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         return true
     }
 
+    /**
+     * A row of apps that only just does not fit in [room], because of the line that says what is below, is not hidden for it:
+     * the empty room above the apps gives a little, and then that line gets lower. Gives how much lower; what scan found is
+     * changed to match.
+     */
+    private fun squeeze(room: Int): Int {
+        val at = Logic.fold(room, tops, ends, 0).first
+        if (at < 0 || from[at].first != "apps") return 0
+        val under = if (layout == "list") 0 else ui.px(UNDER) // empty room below the names
+        val over = ends[at] - under - room
+        val space = column.getChildAt(column.indexOfChild(favourites) - 1).takeIf { it is Space } ?: return 0
+        val give = ui.px(8f)
+        if (over > give + ui.px(MORE - ARROW)) return 0
+        val taken = over.coerceIn(0, give)
+        if (taken > 0) {
+            val p = space.layoutParams as LayoutParams
+            moved += Triple(space, p.height, p.topMargin)
+            p.height -= taken
+            space.forceLayout()
+        }
+        for (i in at until tops.size) {
+            if (i > at || at == from.indexOfFirst { it.first == "apps" }) tops[i] -= taken
+            ends[i] -= taken
+        }
+        ends[at] -= under
+        return (over - taken).coerceAtLeast(0)
+    }
+
     /** Measures home once as it is, and again if the blocks do not fit, so that none is cut in half above the search. */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        for ((v, h, top) in moved) (v.layoutParams as LayoutParams).let {
+        for ((v, h, top) in moved.asReversed()) (v.layoutParams as LayoutParams).let {
             it.height = h
             it.topMargin = top
         }
@@ -502,12 +530,19 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         }
         val room = scroll.measuredHeight
         if (Logic.fold(room, tops, ends, 0).first < 0) return
-        val (at, push) = Logic.fold(room - more, tops, ends, (room * .2f).toInt())
+        val line = more - squeeze(room - more)
+        val (at, push) = Logic.fold(room - line, tops, ends, (room * .2f).toInt())
+        if (at < 0) { // squeezed a little, all of it fits
+            again()
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            return
+        }
         next = from[at].first
         val row = if (from[at].first == "apps") at - from.indexOfFirst { it.first == "apps" } else 0
         nextTop = if (row > 0) tops[at] else tops[at] + push
-        cut = push == 0 && tops[at] < room - more
-        moreBox.layoutParams.height = more
+        cut = push == 0 && tops[at] < room - line
+        moreBox.layoutParams.height = line
+        moreText.visibility = if (line < ui.px(SLIM)) GONE else VISIBLE // the arrow alone says it too
         showMore() // with this layout and not one picture later
         if (push > 0 && row > 0) {
             // Pushed down, it would leave a hole between the rows as soon as home is scrolled.
@@ -1252,7 +1287,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         favourites.removeAllViews()
         cells.clear()
         val list = layout == "list"
-        val apps = keys.mapNotNull { act.repo.byKey(it) }.take(if (list) 8 else if (layout == "calendar") 4 else MAX_FAVOURITES)
+        val apps = keys.mapNotNull { act.repo.byKey(it) }.take(MAX_FAVOURITES)
         if (apps.isEmpty()) {
             if (act.repo.loaded) favourites.addView(ui.label(act, 22f, act.getString(R.string.home_empty), ui.pal.mid).apply { maxLines = 3 })
             return
@@ -1722,7 +1757,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
                 val cell = LinearLayout(act).apply {
                     orientation = VERTICAL
                     gravity = Gravity.CENTER_HORIZONTAL
-                    setPadding(0, ui.px(2f), 0, ui.px(7f))
+                    setPadding(0, ui.px(2f), 0, ui.px(UNDER))
                 }
                 // The count sits on the icon's top corner; the frame is a little wider so it can hang over the edge.
                 val frame = FrameLayout(act)
@@ -1810,9 +1845,16 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     }
 
     companion object {
-        const val MAX_FAVOURITES = 12
+        const val MAX_FAVOURITES = 24
         private var latest: HomeData? = null
         private const val MORE = 32f
+
+        /** The lowest that line can be with its words, and with only its arrow. */
+        private const val SLIM = 22f
+        private const val ARROW = 14f
+
+        /** The empty room under the name of an app. */
+        private const val UNDER = 7f
         private const val DOUBLE_TAP = 400L
         /** How long a small block takes to its new place. */
         private const val SLIDE = 140L
