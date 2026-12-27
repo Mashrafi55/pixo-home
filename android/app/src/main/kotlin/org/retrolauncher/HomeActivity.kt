@@ -486,7 +486,11 @@ class HomeActivity : Activity() {
         root.addView(home, 0, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         home.onApps()
         home.refresh(true)
-        home.shown(true)
+        // Out of sight it stays quiet; onStart wakes it.
+        if (started) {
+            home.shown(true)
+            home.listen()
+        }
         home.scrollTo(scrolled)
     }
 
