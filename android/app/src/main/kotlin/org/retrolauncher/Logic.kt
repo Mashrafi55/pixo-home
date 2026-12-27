@@ -312,21 +312,44 @@ object Logic {
      * Adds up the time in which an app was in front, for each day between two of the [starts]. Only [apps] count. Two apps side by side
      * count once. The numbers of the events are Android's: 1 in front, 16 screen off, 26 phone off. [gone] is the one that
      * ends an app's time: 23, off the screen, which gives the same as Digital Wellbeing, or 2, no longer in front, on
-     * Android 9 and older, which do not tell more.
+     * Android 9 and older, which do not tell more. Two pages of one kind, such as those of Android's settings, look the same
+     * here: the old one leaves the screen just after the new one opened. A page is always paused (2) before it leaves, so
+     * a leave without a pause is the older one's, if there was one; if not, the app has crashed.
      */
     class ScreenCount(private val starts: LongArray, private val apps: Set<String>, private val gone: Int) {
         val ms = LongArray(starts.size - 1)
         private val front = HashSet<String>()
+        private val active = HashSet<String>()
+        /** How many older pages of the same kind may still leave. */
+        private val older = HashMap<String, Int>()
         private var since = 0L
 
         fun add(time: Long, event: Int, app: String?, page: String?) {
-            if (event != 1 && event != gone && event != 16 && event != 26) return
-            end(time)
+            if (event != 1 && event != 2 && event != gone && event != 16 && event != 26) return
             val key = "$app/$page"
+            if (event == 2) active.remove(key)
+            if (event == 2 && gone != 2) return
+            val left = older[key] ?: 0
+            if (event == gone && key in active && left > 0) {
+                older[key] = left - 1
+                return
+            }
+            end(time)
             when (event) {
-                1 -> if (app in apps) front.add(key)
-                gone -> front.remove(key)
-                else -> front.clear()
+                1 -> if (app in apps) {
+                    if (!front.add(key)) older[key] = left + 1
+                    active.add(key)
+                }
+                gone -> {
+                    front.remove(key)
+                    active.remove(key)
+                    older.remove(key)
+                }
+                else -> {
+                    front.clear()
+                    active.clear()
+                    older.clear()
+                }
             }
         }
 

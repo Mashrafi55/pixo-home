@@ -764,6 +764,13 @@ class LogicTest {
         v.add(400, 23, "a", "x")
         v.end(900)
         assertEquals(300L, v.ms[0])
+        // From one page of the settings to the next and on: they have the same name, and the old one leaves last.
+        val s = Logic.ScreenCount(longArrayOf(0, 10_000), setOf("s"), 23)
+        for ((t, e) in listOf(100 to 1, 200 to 2, 200 to 1, 250 to 2, 250 to 1, 300 to 23, 310 to 23, 900 to 2, 950 to 23)) s.add(t.toLong(), e, "s", "sub")
+        s.add(2000, 1, "s", "sub")
+        s.add(2100, 23, "s", "sub") // it crashed
+        s.end(9000)
+        assertEquals(950L, s.ms[0])
         val days = mapOf(5L to 10, 6L to 0)
         assertEquals(days, Logic.parseDays(Logic.formatDays(days)))
         for (bad in listOf(null, "", "x", "5", "5:y")) assertEquals(bad, emptyMap<Long, Int>(), Logic.parseDays(bad))
