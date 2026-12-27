@@ -529,7 +529,10 @@ class Steps(ctx: Context, private val prefs: Prefs, private val changed: () -> U
     /** The first value can be one the sensor kept from its last use, so the newest of the first moment is taken. */
     private val settle = Runnable {
         settled = true
-        lastValue?.let { take(it) }
+        val value = lastValue
+        if (value != null) take(value)
+        // After a restart the sensor says nothing until the next step. Only shown: the restart is counted with its first value.
+        else Logic.stepsBefore(prefs.text("steps"), today())?.let { day.sensor(today(), it, System.currentTimeMillis(), silent || !Health.allowed(ctx), firstDay(), shaken()) }
         changed()
     }
 

@@ -620,6 +620,9 @@ object Logic {
         }
     }
 
+    /** The steps [saved] earlier on this [day], or null when there are none from today. */
+    fun stepsBefore(saved: String?, day: Int): Int? = StepState.read(saved)?.takeIf { it.day == day }?.today()
+
     /** Someone who looks at home this late has, most likely, few steps left that day. */
     private const val LATE_MS = 3 * 60 * 60 * 1000L
 

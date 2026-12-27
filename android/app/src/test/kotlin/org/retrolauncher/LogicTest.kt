@@ -161,6 +161,20 @@ class LogicTest {
         assertEquals(540, next(Logic.StepState.read("1|1000|0|1500"), 1, 40, 6, midnight + 10 * hour, midnight + 9 * hour).today())
     }
 
+    @Test fun stepsStayAfterRestart() {
+        val saved = Logic.StepState(7, 1000, 0, 1500, 5, midnight + 9 * hour).save()
+        assertEquals(500, Logic.stepsBefore(saved, 7)) // the sensor has not said anything yet
+        assertEquals(null, Logic.stepsBefore(saved, 8))
+        assertEquals(null, Logic.stepsBefore(null, 7))
+        val first = Logic.steps(Logic.StepState.read(saved), 7, 40, 6, midnight + 10 * hour, midnight, midnight + 9 * hour + 1000)
+        assertEquals(540, first.today())
+        val shown = Logic.DayCount()
+        shown.sensor(7, 500, 0, alone = true, first = false)
+        assertEquals(500, shown.shown)
+        shown.sensor(7, 540, 1000, alone = true, first = false)
+        assertEquals(540, shown.shown)
+    }
+
     @Test fun savedStepsAreRead() {
         val s = Logic.StepState(3, 10, 20, 30, 4, 50)
         assertEquals(s.save(), Logic.StepState.read(s.save())!!.save())
