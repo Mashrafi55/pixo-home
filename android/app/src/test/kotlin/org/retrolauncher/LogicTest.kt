@@ -560,6 +560,7 @@ class LogicTest {
         val story = Cat.reel(Cat.STORY)!!
         assertTrue(story.size * 220 in 50_000..70_000)
         for (name in Cat.CHOICES) assertTrue(name, Cat.reel(name)!!.count { p -> story.any { it.contentEquals(p) } } >= Cat.reel(name)!!.size * 3 / 4)
+        assertTrue("the walk with the headphones", Cat.reel(Cat.TUNE)!!.all { p -> story.any { it.contentEquals(p) } })
         assertTrue("ends asleep, as it begins", Cat.reel("catsleep")!!.any { it.contentEquals(story.last()) } && Cat.reel("catsleep")!!.any { it.contentEquals(story.first()) })
         for (n in listOf(null, 0, 6500)) {
             assertEquals(Cat.STORY, Cat.shows(Cat.STORY, n, 8000, false, 0))
