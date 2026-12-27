@@ -38,7 +38,7 @@
     <string name="gear">Gear on home</string>
     <string name="gear_off">Setup is still in All apps, at the top</string>
     <string name="cat_story">Little story</string>
-    <string name="cat_story_what">Everything joined, and it walks when you walk</string>
+    <string name="cat_story_what">All joined. Walks when you do</string>
     <string name="cat_sleep">Asleep</string>
     <string name="cat_yawn">Yawning</string>
     <string name="cat_fly">Butterfly</string>
@@ -54,7 +54,7 @@
     <string name="move_dance">Dancing cat</string>
     <string name="move_dance_what">Headphones on while music plays</string>
     <string name="cat_dance">Dancing</string>
-    <string name="cat_tune">Walking with music</string>
+    <string name="cat_tune">With headphones</string>
     <string name="move_clock">Clock</string>
     <string name="move_clock_what">Second hand and flip cards</string>
     <string name="move_screens">Opening screens</string>

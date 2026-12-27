@@ -264,7 +264,7 @@ def cat_story():
     home("navy", "lily", cat="catstory", wait=2)
     box = cat_box()[2]
     home("navy", "lily", cat="catstory", wait=1.5)
-    film("cat-story", 60, "navy", "Its little story", crop=box, fps=6)
+    film("cat-story", 65, "navy", "Its little story", crop=box, fps=6)
 
 
 def cat_walk():

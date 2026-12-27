@@ -17,7 +17,7 @@ object Cat {
 
     /** One for every quarter of the goal, and the last one for reaching it. */
     val NAMES = listOf("catsleep", "catyawn", "catfly", "catplay", "cathappy")
-    val CHOICES = NAMES + WALK
+    val CHOICES = NAMES + WALK + TUNE
     /** All of it joined into one little story of about a minute, again and again. */
     const val STORY = "catstory"
     /** How far the story on home has come. People look at home for a few seconds, so it goes on where it stopped. */
@@ -32,7 +32,7 @@ object Cat {
      * on with its [STORY], or follows the steps. With no step [count] to follow, it does something else every ten minutes.
      */
     fun shows(choice: String, count: Int?, goal: Int, walking: Boolean, now: Long, music: Boolean = false): String = when {
-        music -> if (walking && choice !in CHOICES) TUNE else DANCE
+        music -> if (choice == TUNE || walking && choice !in CHOICES) TUNE else DANCE
         choice in CHOICES -> choice
         walking -> WALK
         choice == STORY -> STORY
