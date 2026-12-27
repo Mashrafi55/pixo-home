@@ -90,7 +90,7 @@ Hold it and drag it: apps, blocks and the cat. Or use **Setup > Edit home** to a
 - **Weather** with small pixel animations. Tap it for your phone's weather app, hold it to change the place: a city you type, or where you are, approximate or exact
 - **Steps** counted all day, and the distance you walked. From Android's Health Connect or the phone's step sensor
 - **Screen time**, next event, holidays, a month calendar and a small task list
-- **One search bar** for apps and the web
+- **One search bar** for apps and the web, on home and in All apps. Type, or speak with your keyboard's microphone
 - Websites and other shortcuts from "Add to Home screen"
 
 <p align="center">

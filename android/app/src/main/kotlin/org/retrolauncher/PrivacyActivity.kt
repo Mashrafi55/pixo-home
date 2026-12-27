@@ -3,7 +3,6 @@ package org.retrolauncher
 import android.app.Activity
 import android.os.Bundle
 import android.widget.ScrollView
-import android.widget.TextView
 
 /** Android opens this from its own health permission page: why Pixo Home reads steps, in plain words. */
 class PrivacyActivity : Activity() {
