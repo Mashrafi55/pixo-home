@@ -561,7 +561,10 @@ class LogicTest {
         assertTrue(story.size * 220 in 50_000..70_000)
         for (name in Cat.CHOICES) assertTrue(name, Cat.reel(name)!!.count { p -> story.any { it.contentEquals(p) } } >= Cat.reel(name)!!.size * 3 / 4)
         assertTrue("ends asleep, as it begins", Cat.reel("catsleep")!!.any { it.contentEquals(story.last()) } && Cat.reel("catsleep")!!.any { it.contentEquals(story.first()) })
-        assertEquals(Cat.STORY, Cat.shows(Cat.STORY, 6500, 8000, true, 0))
+        for (n in listOf(null, 0, 6500)) {
+            assertEquals(Cat.STORY, Cat.shows(Cat.STORY, n, 8000, false, 0))
+            assertEquals("it walks along, also in the story", Cat.WALK, Cat.shows(Cat.STORY, n, 8000, true, 0))
+        }
         assertFalse(Cat.STORY in Cat.NAMES || Cat.STORY in Cat.CHOICES)
         for (c in Cat.CHOICES) for (n in listOf(null, 0, 9000)) for (w in listOf(true, false)) assertEquals(c, Cat.shows(c, n, 8000, w, 0))
         // Without steps it does them all, ten minutes each.

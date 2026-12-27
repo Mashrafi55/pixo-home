@@ -47,6 +47,9 @@ class Pet(
     /** What does not scroll, under the blocks: the name of what is below, the search and All apps. */
     var below: List<View> = emptyList()
 
+    /** A row of apps that shows only once home is scrolled. Its place is taken all the same. */
+    var late: View? = null
+
     private val key = "catAt-" + act.prefs.layout
     private val shelves = ArrayList<Logic.Shelf>()
     /** Everything that can be seen among the blocks, and under them; lines too. */
@@ -161,7 +164,7 @@ class Pet(
 
     /** Collects the thin lines in [v], and what else can be seen there. All in the coordinates of [root], moved down by [dy]. */
     private fun look(v: View, root: ViewGroup, dy: Int, taken: MutableList<Logic.Box>, line: (Rect) -> Unit) {
-        if (v.visibility != View.VISIBLE || v.width == 0 || v.height == 0 || v is Space) return
+        if (v.visibility != View.VISIBLE && v !== late || v.width == 0 || v.height == 0 || v is Space) return
         if (v is ViewGroup) {
             for (i in 0 until v.childCount) look(v.getChildAt(i), root, dy, taken, line)
             return

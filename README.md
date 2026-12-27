@@ -19,7 +19,7 @@
 
 ## A cat lives on your home screen
 
-It sleeps, yawns, watches a butterfly, plays with yarn and hides in a box as your steps go up. It walks when you walk, and dances when music plays. Pick one animation, all of them, or a little story that joins them.
+It sleeps, yawns, watches a butterfly, plays with yarn and hides in a box as your steps go up. It walks when you walk, and dances when music plays. Pick one animation, all of them, or a little story that joins them; it walks along with you there too.
 
 <p align="center">
 <img src="screens/show/cat-story.gif" width="260" alt="The cat plays its little story">
@@ -117,7 +117,7 @@ Song names from every player, notifications on home, the number of new messages 
 
 ## Small and light
 
-The animations take turns, and all of them stop when home is not on the screen. Each one has its own switch in **Setup > Animations**. The small gear in the corner opens **Setup**; you can hide it, Setup is also in **All apps**. **Setup > How to use** explains what you can tap, hold and drag.
+The animations take turns, and all of them stop when home is not on the screen. Each one has its own switch in **Setup > Animations**. Battery saver stops them, unless you switch on **In battery saver too**; that uses a little more battery. The small gear in the corner opens **Setup**; you can hide it, Setup is also in **All apps**. **Setup > How to use** explains what you can tap, hold and drag.
 
 ## Download
 

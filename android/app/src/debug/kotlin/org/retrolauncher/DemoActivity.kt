@@ -36,6 +36,7 @@ class DemoActivity : Activity() {
             "sizes" -> SizeCheck(application, intent.getBooleanExtra("fonts", false)).start()
             "pages" -> PageCheck.home()?.let { h -> android.os.Handler(mainLooper).postDelayed({ PageCheck(h).start() }, 900) }
             "room" -> PageCheck.home()?.let { RoomCheck(it).run() }
+            "walk" -> walk(intent.getBooleanExtra("on", true))
             "names" -> names(intent.getStringExtra("at").orEmpty())
             "wall" -> wall(intent.getIntExtra("which", 1))
             "icons" -> Thread { icons() }.start()
@@ -169,6 +170,17 @@ class DemoActivity : Activity() {
                 tile.javaClass.declaredMethods.first { it.name == "show" }.apply { isAccessible = true }.invoke(tile, "6,482", "", null)
                 (part("progress") as ProgressView).tenths = 6
             }
+        }, 1500)
+    }
+
+    /** As if the person began or stopped walking ("--es what walk --ez on false"): an emulator has no step sensor. Logs what the cat does. */
+    private fun walk(on: Boolean) {
+        android.os.Handler(mainLooper).postDelayed({
+            val home = PageCheck.home()?.let { a -> HomeActivity::class.java.getDeclaredField("home").apply { isAccessible = true }.get(a) } ?: return@postDelayed
+            fun part(name: String) = HomeScreen::class.java.getDeclaredField(name).apply { isAccessible = true }.get(home)!!
+            Steps::class.java.getDeclaredField("walking").apply { isAccessible = true }.set(part("walker"), on)
+            HomeScreen::class.java.getDeclaredMethod("showSteps").apply { isAccessible = true }.invoke(home)
+            android.util.Log.i("Demo", "walking $on: ${(part("pet") as Pet).view.contentDescription}, story at ${Cat.storyAt}")
         }, 1500)
     }
 

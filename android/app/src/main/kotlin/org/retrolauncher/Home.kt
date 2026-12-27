@@ -160,6 +160,8 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
     private var next: String? = null
     private var nextTop = 0
     private var cut = false
+    /** A row of apps that does not fit on the first page. It keeps its place, but is only seen once home is scrolled. */
+    private var late: View? = null
     /** Views that were given extra room, with the height and top margin they had. */
     private val moved = ArrayList<Triple<View, Int, Int>>()
 
@@ -352,6 +354,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         addView(moreBox, LayoutParams(MATCH, 0))
         scroll.setOnScrollChangeListener { _, _, _, _, _ ->
             showMore()
+            showLate()
             pet.put()
         }
     }
@@ -362,6 +365,17 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         if (moreText.text.toString() != text) moreText.text = text
         moreRow.visibility = if (atTop) VISIBLE else INVISIBLE
         edge.visibility = if (atTop && !cut) INVISIBLE else VISIBLE
+    }
+
+    /** Comes in softly as soon as home is scrolled. An app being dragged may go there, so then it shows too. */
+    private fun showLate() {
+        val v = late ?: return
+        val on = !atTop || drag?.moving == true
+        if (on == (v.visibility == VISIBLE)) return
+        v.animate().cancel()
+        v.visibility = if (on) VISIBLE else INVISIBLE // and so it takes no taps either
+        v.alpha = if (on) 0f else 1f
+        if (on) v.animate().alpha(1f).setDuration(SLIDE)
     }
 
     /** What scan found: the blocks (each row of apps by itself), and where they begin and end. */
@@ -464,6 +478,13 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
             it.forceLayout()
         }
         moved.clear()
+        late?.let {
+            it.animate().cancel()
+            it.visibility = VISIBLE
+            it.alpha = 1f
+        }
+        late = null
+        pet.late = null
         moreBox.layoutParams.height = 0
         // Always: Android remembers the scroll view's size for a room it had before, and would then leave the blocks
         // inside as they were for another room (the bar with the buttons comes and goes while apps are switched).
@@ -483,16 +504,20 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
         if (Logic.fold(room, tops, ends, 0).first < 0) return
         val (at, push) = Logic.fold(room - more, tops, ends, (room * .2f).toInt())
         next = from[at].first
-        nextTop = tops[at] + push
+        val row = if (from[at].first == "apps") at - from.indexOfFirst { it.first == "apps" } else 0
+        nextTop = if (row > 0) tops[at] else tops[at] + push
         cut = push == 0 && tops[at] < room - more
         moreBox.layoutParams.height = more
         showMore() // with this layout and not one picture later
-        if (push > 0) {
+        if (push > 0 && row > 0) {
+            // Pushed down, it would leave a hole between the rows as soon as home is scrolled.
+            late = favourites.getChildAt(row)
+            pet.late = late
+            showLate()
+        } else if (push > 0) {
             // The free room goes around the apps when they come first, otherwise above the block.
-            // A later row of apps goes down alone; the rows above it stay where they are.
-            val row = if (from[at].first == "apps") at - from.indexOfFirst { it.first == "apps" } else 0
-            val spaces = if (row > 0) emptyList() else (0 until from[at].second).map { column.getChildAt(it) }.filter { it is Space }
-            val takers = spaces.ifEmpty { listOf(if (row > 0) favourites.getChildAt(row) else column.getChildAt(from[at].second)) }
+            val spaces = (0 until from[at].second).map { column.getChildAt(it) }.filter { it is Space }
+            val takers = spaces.ifEmpty { listOf(column.getChildAt(from[at].second)) }
             takers.forEachIndexed { i, v ->
                 val p = v.layoutParams as LayoutParams
                 moved += Triple(v, p.height, p.topMargin)
@@ -500,7 +525,6 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
                 if (v is Space && spaces.isNotEmpty()) p.height += share else p.topMargin += share
                 v.forceLayout()
             }
-            if (row > 0) favourites.forceLayout()
         }
         again()
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
@@ -676,7 +700,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
 
     /** Steps are only listened to while home can be seen, and walking only if the cat can show it. */
     private fun watchSteps() {
-        if (seen && (has("steps") || act.prefs.catHome)) walker.start(act.prefs.catHome && act.prefs.catShows == Cat.ALL) else walker.stop()
+        if (seen && (has("steps") || act.prefs.catHome)) walker.start(act.prefs.catHome && act.prefs.catShows.let { it == Cat.ALL || it == Cat.STORY }) else walker.stop()
         showSteps()
     }
 
@@ -1635,6 +1659,7 @@ class HomeScreen(act: HomeActivity) : Screen(act) {
                     if (!moving) {
                         if (from < 0 || cells.size < 2 || hypot(rawX - startX, rawY - startY) < ui.px(8f)) return false
                         moving = true
+                        showLate()
                         act.closeMenu()
                         v.isPressed = false
                         if (v.width > favourites.width / 2) v.pivotX = 0f // a row of the list grows away from the edge

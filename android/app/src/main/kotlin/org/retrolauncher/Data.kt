@@ -424,7 +424,7 @@ object Health {
     /** The first Android 14 update in which Health Connect counts steps itself. */
     private const val COUNTS_STEPS = 20
 
-    val possible: Boolean = Build.VERSION.SDK_INT >= 34 && SdkExtensions.getExtensionVersion(34) >= COUNTS_STEPS
+    val possible: Boolean = Build.VERSION.SDK_INT >= 34 && SdkExtensions.getExtensionVersion(Build.VERSION_CODES.UPSIDE_DOWN_CAKE) >= COUNTS_STEPS
 
     fun allowed(ctx: Context) = possible && ctx.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
 

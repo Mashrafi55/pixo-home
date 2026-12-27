@@ -148,6 +148,11 @@ class Prefs(ctx: Context) {
         get() = Moves.off(sp.getString("movesOff", null), sp.getBoolean("weatherMoves", true))
         set(v) = sp.edit().putString("movesOff", v.joinToString(",") { it.key }).apply()
 
+    /** The small pictures on home also move in battery saver. */
+    var saverMoves: Boolean
+        get() = sp.getBoolean("saverMoves", false)
+        set(v) = sp.edit().putBoolean("saverMoves", v).apply()
+
     /** The picture beside the music buttons: a cassette ("tape") or moving "bars". */
     var musicLook: String
         get() = if (sp.getString("musicLook", null) == "bars") "bars" else "tape"

@@ -186,7 +186,7 @@ class IconView(ctx: Context, private val ui: Ui, private var size: Float) : View
 
     /**
      * A tiny animation, like an old LCD game. It only redraws this one small
-     * view, a few times a second at most, and stops whenever the view is not on screen, the phone is in battery saver, or animations are turned off.
+     * view, a few times a second at most, and stops whenever the view is not on screen or [picturesMove] says no.
      */
     fun play(name: String, first: Int = 0, every: Int = 22, loop: Boolean = false, keep: Boolean = false) {
         this.first = first
@@ -298,8 +298,8 @@ class IconView(ctx: Context, private val ui: Ui, private var size: Float) : View
 
 /**
  * One timer for all small animations, so several pictures change in the same screen update instead of
- * each asking for its own. It runs for as long as one of them is on screen, and stops only in battery
- * saver or when animations are turned off in Android.
+ * each asking for its own. It runs for as long as one of them is on screen, and stops only when
+ * [picturesMove] says no.
  */
 object Beat {
     private const val STEP_MS = 220L
@@ -354,7 +354,7 @@ object Beat {
 
     /** Home came into view, or battery saver was switched on or off. */
     fun check(ctx: Context) {
-        val now = motionAllowed(ctx)
+        val now = picturesMove(ctx)
         if (now == allowed) return
         allowed = now
         if (!now) for (v in views) v.rest()
@@ -371,9 +371,13 @@ object Beat {
     }
 }
 
-fun motionAllowed(ctx: Context): Boolean {
+/** The small pictures: still in battery saver, unless the person wants them there too. Android's own "remove animations" always counts. */
+fun picturesMove(ctx: Context): Boolean = motionAllowed(ctx, Prefs(ctx).saverMoves)
+
+/** Whether things may slide and fall. In battery saver Android's animators do nothing. */
+fun motionAllowed(ctx: Context, inSaver: Boolean = false): Boolean {
     val power = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
-    if (power?.isPowerSaveMode == true) return false
+    if (!inSaver && power?.isPowerSaveMode == true) return false
     return Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
 }
 
@@ -495,7 +499,7 @@ class WifiView(ctx: Context, ui: Ui) : View(ctx) {
 /**
  * The music equaliser: nine bars of LCD segments moving in a travelling zigzag.
  * It redraws only itself, about six times a second, and only while music is
- * playing and the view is on screen. It stops in battery saver or with animations off.
+ * playing and the view is on screen. It stops with the others, see [Beat].
  */
 @SuppressLint("ViewConstructor")
 class EqView(ctx: Context, ui: Ui, private val moves: Boolean) : View(ctx) {

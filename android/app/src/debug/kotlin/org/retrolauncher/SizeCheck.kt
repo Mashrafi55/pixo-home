@@ -67,6 +67,8 @@ class SizeCheck(private val app: Application, private val fonts: Boolean) : Appl
         val count = listOf(0, 1, 3)[n]
         field(NotifyService::class.java, "alerts").set(null, List(count) { Alert("k$it", "com.android.settings", "Friend ${it + 1}", "Hello there", -1, true, 0L, null, false) })
         val home = home(a)
+        // Three rows of apps, or home may be too short to show how rows behave that do not fit.
+        if (prefs.favourites.orEmpty().size < 12 && a.repo.apps.size >= 12) prefs.favourites = a.repo.apps.take(12).map { it.key }
         home.onNotifications()
         main.postDelayed({
             look(a, home, count)
@@ -128,7 +130,8 @@ class SizeCheck(private val app: Application, private val fonts: Boolean) : Appl
         // The rows of apps: how many are on the first page, and whether one is cut.
         val rows = (0 until apps.childCount).map { apps.top + apps.getChildAt(it).top to apps.top + apps.getChildAt(it).bottom }
         val whole = rows.count { it.second <= page + 2 }
-        for ((t, b) in rows) if (t < page - 2 && b > page + 2) bad("an app row is cut", "$where ($t-$b of $page)")
+        for ((i, r) in rows.withIndex()) if (apps.getChildAt(i).visibility == View.VISIBLE && r.first < page - 2 && r.second > page + 2) bad("an app row is cut", "$where (${r.first}-${r.second} of $page)")
+        for (i in 1 until rows.size) if (rows[i].first != rows[i - 1].second) bad("app rows not evenly spaced", "$where (row ${i + 1}: ${rows[i].first - rows[i - 1].second} px)")
         if (count == 0) onPage = whole
         if (onPage > 0 && whole == 0 && rows.isNotEmpty()) {
             // Its place without the room that was added to push it down.

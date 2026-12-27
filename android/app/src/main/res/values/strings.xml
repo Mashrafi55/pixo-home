@@ -14,7 +14,9 @@
     <string name="suggest_off">When on, what you type here is sent to Google as you type, to get suggestions.</string>
     <string name="suggest_on">What you type here is sent to Google as you type. Tap to switch it off.</string>
     <string name="animations">Animations</string>
-    <string name="animations_note">Fewer animations use a little less battery. Battery saver stops them all.</string>
+    <string name="animations_note">Fewer animations use a little less battery.</string>
+    <string name="saver_moves">In battery saver too</string>
+    <string name="saver_moves_what">Uses a little more battery</string>
     <string name="moves_some">%1$d of %2$d on</string>
     <string name="move_all">All animations</string>
     <string name="move_weather">Weather</string>
@@ -36,7 +38,7 @@
     <string name="gear">Gear on home</string>
     <string name="gear_off">Setup is still in All apps, at the top</string>
     <string name="cat_story">Little story</string>
-    <string name="cat_story_what">Everything joined, on repeat</string>
+    <string name="cat_story_what">Everything joined, and it walks when you walk</string>
     <string name="cat_sleep">Asleep</string>
     <string name="cat_yawn">Yawning</string>
     <string name="cat_fly">Butterfly</string>

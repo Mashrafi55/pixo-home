@@ -54,6 +54,10 @@ class MovesScreen(act: HomeActivity) : Screen(act) {
         line(null, act.getString(R.string.move_all), null, { act.prefs.movesOff.size < Moves.entries.size }) { on ->
             act.prefs.movesOff = if (on) emptySet() else Moves.entries.toSet()
         }
+        line(null, act.getString(R.string.saver_moves), act.getString(R.string.saver_moves_what), { act.prefs.saverMoves }) { on ->
+            act.prefs.saverMoves = on
+            Beat.check(act)
+        }
         for (m in Moves.entries) if (m == Moves.CAT) catLine() else line(if (m == Moves.MUSIC) ({ act.prefs.musicLook }) else ({ m.sample }), act.getString(m.title), act.getString(m.about), { act.prefs.moves(m) }) { on ->
             act.prefs.movesOff = if (on) act.prefs.movesOff - m else act.prefs.movesOff + m
         }.also { if (m == Moves.MUSIC) musicLooks(it) }
@@ -102,7 +106,7 @@ class MovesScreen(act: HomeActivity) : Screen(act) {
 
     /** Returns where the thin line under it is. */
     private fun line(sample: (() -> String)?, title: String, about: String?, isOn: () -> Boolean, set: (Boolean) -> Unit): Int {
-        val r = row(if (sample == null) 52f else 62f)
+        val r = row(if (sample == null && about == null) 52f else 62f)
         val picture = sample?.let { IconView(act, ui, Math.round(36f * ui.s / 24) * 24 / ui.s) }
         if (picture != null) r.addView(picture)
         val words = LinearLayout(act).apply { orientation = VERTICAL }

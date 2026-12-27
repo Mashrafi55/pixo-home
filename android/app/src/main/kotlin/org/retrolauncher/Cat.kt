@@ -26,12 +26,13 @@ object Cat {
     fun mood(count: Int, goal: Int): String = NAMES[(count.coerceIn(0, goal) * (NAMES.size - 1) / goal)]
 
     /**
-     * What the cat does now. A single [choice] always wins. Otherwise it walks while the person walks, and follows
-     * the steps. With no step [count] to follow, it does something else every ten minutes.
+     * What the cat does now. A single [choice] always wins. Otherwise it walks while the person walks, and then goes
+     * on with its [STORY], or follows the steps. With no step [count] to follow, it does something else every ten minutes.
      */
     fun shows(choice: String, count: Int?, goal: Int, walking: Boolean, now: Long): String = when {
-        choice == STORY || choice in CHOICES -> choice
+        choice in CHOICES -> choice
         walking -> WALK
+        choice == STORY -> STORY
         count != null -> mood(count, goal)
         else -> NAMES[Math.floorMod(now / TURN_MS, NAMES.size.toLong()).toInt()]
     }
