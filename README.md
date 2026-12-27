@@ -19,7 +19,7 @@
 
 ## A cat lives on your home screen
 
-It sleeps, yawns, watches a butterfly, plays with yarn and hides in a box as your steps go up. It walks when you walk, and dances when music plays. Pick one animation, all of them, or a little story that joins them; it walks along with you there too.
+It sleeps, yawns, watches a butterfly, plays with yarn and hides in a box as your steps go up. It walks when you walk, dances when music plays, and walks with its headphones on when you do both. Pick one animation, all of them, or a little story that joins them; it walks along with you there too.
 
 <p align="center">
 <img src="screens/show/cat-story.gif" width="260" alt="The cat plays its little story">

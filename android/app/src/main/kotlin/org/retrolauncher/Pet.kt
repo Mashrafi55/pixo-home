@@ -112,7 +112,7 @@ class Pet(
         // Until the first count is known the cat would show the wrong thing for a moment.
         val dances = music && act.prefs.moves(Moves.DANCE)
         if (!ready && !dances && does.isEmpty()) return
-        val now = if (dances) Cat.DANCE else Cat.shows(act.prefs.catShows, count, goal, walking, System.currentTimeMillis())
+        val now = Cat.shows(act.prefs.catShows, count, goal, walking, System.currentTimeMillis(), dances)
         if (now != does) {
             does = now
             play(now)
@@ -138,7 +138,7 @@ class Pet(
     fun swapped(a: String, b: String) = act.prefs.put(key, Logic.swapPlace(act.prefs.text(key), a, b))
 
     private fun play(name: String) {
-        val loop = name == Cat.WALK || name == Cat.LOVE || name == Cat.STORY || name == Cat.DANCE
+        val loop = name == Cat.WALK || name == Cat.LOVE || name == Cat.STORY || name == Cat.DANCE || name == Cat.TUNE
         if (act.prefs.moves(Moves.CAT)) view.play(name, Moves.CAT.first, Moves.CAT.every, loop, keep = name == Cat.STORY) else view.still(name)
     }
 

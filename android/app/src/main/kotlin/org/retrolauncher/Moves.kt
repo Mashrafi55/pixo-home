@@ -145,6 +145,7 @@ fun catName(does: String): Int = when (does) {
     Cat.WALK -> R.string.cat_walk
     Cat.STORY -> R.string.cat_story
     Cat.DANCE -> R.string.cat_dance
+    Cat.TUNE -> R.string.cat_tune
     else -> R.string.cat_all
 }
 

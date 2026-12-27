@@ -550,7 +550,7 @@ class LogicTest {
         val moods = listOf(0, 1999, 2000, 3999, 4000, 6000, 7999, 8000, 30000).map { Cat.mood(it, 8000) }
         assertEquals(listOf("catsleep", "catsleep", "catyawn", "catyawn", "catfly", "catplay", "catplay", "cathappy", "cathappy"), moods)
         assertEquals("catsleep", Cat.mood(-5, 8000))
-        for (name in Cat.CHOICES + Cat.LOVE + Cat.STORY + Cat.DANCE) for (f in Icons.reel(name)) assertEquals(name, setOf(24), f.map { it.length }.toSet() + f.size)
+        for (name in Cat.CHOICES + Cat.LOVE + Cat.STORY + Cat.DANCE + Cat.TUNE) for (f in Icons.reel(name)) assertEquals(name, setOf(24), f.map { it.length }.toSet() + f.size)
     }
 
     @Test fun catDoesWhatWasChosen() {
@@ -567,6 +567,11 @@ class LogicTest {
         }
         assertFalse(Cat.STORY in Cat.NAMES || Cat.STORY in Cat.CHOICES)
         for (c in Cat.CHOICES) for (n in listOf(null, 0, 9000)) for (w in listOf(true, false)) assertEquals(c, Cat.shows(c, n, 8000, w, 0))
+        for (c in listOf(Cat.ALL, Cat.STORY)) {
+            assertEquals("walks along with its headphones on", Cat.TUNE, Cat.shows(c, 6500, 8000, true, 0, music = true))
+            assertEquals(Cat.DANCE, Cat.shows(c, 6500, 8000, false, 0, music = true))
+        }
+        for (c in Cat.CHOICES) for (w in listOf(true, false)) assertEquals(Cat.DANCE, Cat.shows(c, 6500, 8000, w, 0, music = true))
         // Without steps it does them all, ten minutes each.
         assertEquals(Cat.NAMES, (0L..4L).map { Cat.shows(Cat.ALL, null, 8000, false, it * 600_000 + 5) })
     }
