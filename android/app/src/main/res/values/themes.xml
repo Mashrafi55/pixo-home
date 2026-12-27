@@ -10,7 +10,6 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <!-- No white strip behind the three buttons at the bottom. -->
         <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
-        <item name="android:windowLightStatusBar">true</item>
         <item name="android:colorAccent">@color/ink</item>
         <item name="android:windowAnimationStyle">@null</item>
     </style>
@@ -18,5 +17,6 @@
     <style name="Panel" parent="Launcher">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>
